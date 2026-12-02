@@ -80,6 +80,24 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--txt);color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;z-index:60;display:none}
 .msg{padding:36px 20px;text-align:center;color:var(--mut);font-size:14px}.msg.err{color:var(--red)}
 footer{margin-top:36px;text-align:center;color:var(--mut);font-size:11px;letter-spacing:1px;border-top:1px solid var(--bd);padding-top:18px}
+
+.rvins{display:grid;gap:8px}
+.rvin{background:#fff;border:1px solid var(--bd);border-left:4px solid var(--mut);border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.5}
+.rvin b{display:block}.rvin span{color:var(--mut);font-size:12px}
+.rvin.high{border-left-color:var(--red)}.rvin.med{border-left-color:var(--acc)}.rvin.info{border-left-color:var(--blu)}
+.rvp{background:#fff;border:1px solid var(--bd);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.rvp summary{cursor:pointer;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.rvn{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--acc2)}
+.rvb{padding:2px 18px 16px;border-top:1px solid var(--bd)}
+.rvb ul{margin:10px 0 8px 18px;font-size:13px;line-height:1.7}
+.rvi{padding:6px 0;font-size:13px;border-bottom:1px dashed var(--bd)}.rvi:last-child{border-bottom:0}
+.rvi a{color:var(--acc);font-weight:600}
+.rvhist{margin:6px 0 10px;background:var(--s2);border-radius:8px;padding:6px 12px}
+.rvform{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.rvform .rx{flex:1;min-width:220px}
+.rvform input,.rvform select{border:1px solid var(--bd);border-radius:6px;padding:7px 9px;font:inherit;font-size:13px}
+.rvform .ro{width:120px}
+@media print{header .hright,.tabs,.btn,.rvform,.savebar,footer,.rvi a{display:none!important}.page{padding:0}.rvp{break-inside:avoid}.kgrid{grid-template-columns:repeat(5,1fr)}}
 </style>
 </head>
 <body>
@@ -183,14 +201,14 @@ const canEnter = q => roleOk() && (!isLocked(q) || isAdm());   // signed quarter
 function render() {
   if (!DATA) return;
   const qs = DATA.quarters.map(q => q.quarter);
-  if (curQ !== 'FY' && !QMAP[curQ]) curQ = qs[qs.length - 1];
+  if (curQ !== 'FY' && curQ !== 'REVIEW' && !QMAP[curQ]) curQ = qs[qs.length - 1];
   let h = '<div class="tabs">';
   qs.forEach(q => {
     const m = QMAP[q].meta, t = qTot(q);
     h += `<button class="tab${curQ === q ? ' ac' : ''}" data-q="${esc(q)}"><b>${esc(q)}</b><span>${esc(String(m.label).replace(/^Q\d\s*·\s*/, ''))} · ${t.has ? pfmt(pct(t.ach, t.plan)) + ' achieved' : 'achieved not entered'}</span></button>`;
   });
-  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>FY 2026-27 · all signed quarters</span></button></div>`;
-  h += curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
+  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>FY 2026-27 · all signed quarters</span></button><button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>CEO Review</b><span>Insights · agenda · decisions</span></button></div>`;
+  h += curQ === 'REVIEW' ? renderReview() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
   $('app').innerHTML = h;
   updateSave();
 }
@@ -336,6 +354,127 @@ function fyTowers(qs) {
   });
   return h + '</tbody></table></div>';
 }
+
+// ─── CEO REVIEW (rule-based intelligence, no external AI) ────────
+let rvOpen = {};
+const isBoss = () => user && ['admin', 'administrator', 'ceo'].indexOf(String(user.role || '').toLowerCase().replace(/[^a-z]/g, '')) >= 0;
+const todayStr = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
+function reviewQ() {
+  const ym = todayStr().slice(0, 7), qs = DATA.quarters.map(q => q.quarter);
+  const hit = qs.filter(q => QMAP[q].months.indexOf(ym) >= 0);
+  return hit.length ? hit[0] : qs[qs.length - 1];
+}
+function rvAnalyse() {
+  const q = reviewQ(), Q = QMAP[q], t = qTot(q), now = new Date(), ym = todayStr().slice(0, 7);
+  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const fr = mm => mm === 'Q' ? Q.months.reduce((s, x) => s + fr(x), 0) / Q.months.length : mm < ym ? 1 : mm === ym ? now.getDate() / dim : 0;
+  const qi = DATA.quarters.findIndex(x => x.quarter === q), prevQ = qi > 0 ? DATA.quarters[qi - 1].quarter : null;
+  const last = Q.months[Q.months.length - 1];
+  const rows = Q.projects.map(P => {
+    const pt = pTot(P); let due = 0, lastPlan = 0;
+    const towers = P.buildings.map(B => {
+      const bt = bTot(B); let bd = 0;
+      Object.keys(B.plan).forEach(m => { bd += B.plan[m] * fr(m); });
+      lastPlan += B.plan[last] || 0;
+      due += bd; return {B, bt, due:bd, pace:paceOf(bt)};
+    });
+    const pace = paceOf(pt);
+    const risk = !pt.has ? (due > 0 ? 'nodata' : 'ok') : pace < WARN_PCT ? 'behind' : pace < GOOD_PCT ? 'near' : 'ok';
+    const hist = DATA.quarters.filter(x => x.quarter !== q).map(x => { const PP = QMAP[x.quarter].pi[P.name]; if (!PP) return null; const tt = pTot(PP); return tt.has ? {q:x.quarter, p:pct(tt.ach, tt.plan)} : null; }).filter(Boolean);
+    return {P, pt, due, pace, risk, towers, hist, lastShare:pt.plan ? lastPlan / pt.plan : 0, dueGap:due - pt.ach};
+  });
+  const rank = {nodata:0, behind:1, near:2, ok:3};
+  rows.sort((a, b) => rank[a.risk] - rank[b.risk] || b.dueGap - a.dueGap);
+  const dueTot = rows.reduce((s, r) => s + r.due, 0);
+  const elapsed = Q.months.filter(m => m < ym), silent = elapsed.filter(m => !Q.projects.some(P => P.buildings.some(B => m in B.ach)));
+  const prev = prevQ ? qTot(prevQ) : null, prevN = prevQ ? QMAP[prevQ].months.length : 0;
+  const pace = paceOf(t), proj = (t.has && t.rep > 0) ? t.plan * pace / 100 : null;
+  const top3 = [...rows].sort((a, b) => b.pt.plan - a.pt.plan).slice(0, 3);
+  const silentT = [], overT = [];
+  rows.forEach(r => r.towers.forEach(x => {
+    if (r.pt.has && !x.bt.has && x.due > 0) silentT.push({p:r.P.name, b:x.B.name, due:x.due});
+    if (x.bt.has && x.bt.rep > 0 && x.bt.ach / x.bt.rep > 1.2) overT.push({p:r.P.name, b:x.B.name, ach:x.bt.ach, rep:x.bt.rep});
+  }));
+  silentT.sort((a, b) => b.due - a.due); overT.sort((a, b) => (b.ach - b.rep) - (a.ach - a.rep));
+  const acts = (DATA.reviews || []).filter(r => r.type === 'action' && r.status === 'open');
+  const ins = [];
+  if (silent.length) ins.push({sev:'high', t:'Achieved cost missing for ' + silent.map(mlabel).join(', '), x:'These months are over but nothing is entered, so every number below understates progress. Get the entries done before judging the quarter.'});
+  if (dueTot > 0 && t.has) { const miss = dueTot - t.ach; ins.push({sev:miss > 0 ? 'med' : 'info', t:`Plan due to date ${cr(dueTot)} · achieved ${cr(t.ach)}`, x: miss > 0 ? `${cr(miss)} behind the plan that should be done by today (${pfmt(pct(t.ach, dueTot))} of it). Months still being entered will narrow this.` : 'Achieved is at or ahead of the plan due by today.'}); }
+  if (prev && prev.has) { const need = t.plan / Q.months.length, had = prev.ach / prevN, up = (t.plan / prev.ach - 1) * 100;
+    ins.push({sev:up > 15 ? 'high' : 'info', t:`${q} plan is ${Math.abs(up).toFixed(0)}% ${up >= 0 ? 'above' : 'below'} what ${prevQ} actually achieved`, x:`Needs ${cr(need)} a month; ${prevQ} delivered ${cr(had)} a month. ${up > 15 ? 'This is a stretch against the demonstrated run-rate — ask which sites will carry the extra.' : 'In line with demonstrated delivery.'}`}); }
+  if (proj !== null) ins.push({sev:pace < WARN_PCT ? 'high' : pace < GOOD_PCT ? 'med' : 'info', t:`If the reported pace holds, ${q} closes near ${cr(proj)} (${pace.toFixed(0)}% of plan)`, x:'Indicative only: it applies the pace of the months already entered to the whole quarter.'});
+  const bad = rows.filter(r => r.risk === 'behind' || r.risk === 'nodata');
+  if (bad.length) ins.push({sev:'high', t:`${bad.length} project${bad.length === 1 ? '' : 's'} need a discussion`, x:bad.slice(0, 5).map(r => `${r.P.name} (${r.risk === 'nodata' ? 'not reported, ' + cr(r.due) + ' due' : pfmt(r.pace) + ' of plan'})`).join(' · ') + (bad.length > 5 ? ' …' : '')});
+  if (silentT.length) ins.push({sev:'med', t:`${silentT.length} tower${silentT.length === 1 ? '' : 's'} with no achieved cost although their project has reported`, x:silentT.slice(0, 5).map(s => `${s.p} ${s.b === 'ALL' ? '' : s.b} (${cr(s.due)} due)`).join(' · ')});
+  if (overT.length) ins.push({sev:'med', t:`${overT.length} tower${overT.length === 1 ? '' : 's'} spending more than 120% of plan so far`, x:overT.slice(0, 5).map(s => `${s.p} ${s.b} (${cr(s.ach)} vs ${cr(s.rep)})`).join(' · ') + '. Either early progress or a cost overrun — worth asking which.'});
+  const share = t.plan ? top3.reduce((s, r) => s + r.pt.plan, 0) / t.plan * 100 : 0;
+  ins.push({sev:'info', t:`${top3.map(r => r.P.name).join(', ')} carry ${share.toFixed(0)}% of the ${q} plan`, x:'Slippage in these three moves the whole quarter.'});
+  const od = acts.filter(a => a.due && a.due < todayStr());
+  if (acts.length) ins.unshift({sev:od.length ? 'high' : 'med', t:`${acts.length} open action${acts.length === 1 ? '' : 's'} from earlier reviews${od.length ? ' · ' + od.length + ' overdue' : ''}`, x:'Listed below — close them first.'});
+  return {q, Q, t, rows, ins, acts, dueTot, proj, pace, fr};
+}
+function rvPoints(r, A) {
+  const pts = [], pt = r.pt;
+  pts.push(!pt.has ? `No achieved cost reported. Plan due to date: ${inr(r.due)}.` : `Achieved ${inr(pt.ach)} against ${inr(pt.plan)} planned; ${pfmt(r.pace)} of the plan for periods reported.`);
+  if (r.hist.length) pts.push('Earlier quarters: ' + r.hist.map(h => `${h.q} ${pfmt(h.p)}`).join(' · ') + '.');
+  if (r.lastShare > 0.45) pts.push(`Back-loaded: ${(r.lastShare * 100).toFixed(0)}% of this quarter's plan falls in ${mlabel(A.Q.months[A.Q.months.length - 1])}. Ask what must be in place by then.`);
+  const big = [...r.towers].sort((a, b) => b.bt.plan - a.bt.plan)[0];
+  if (big && r.towers.length > 1) pts.push(`Largest line: ${big.B.name === 'ALL' ? 'project total' : (big.B.name === 'Infra' ? 'Infra' : 'Tower ' + big.B.name)} at ${cr(big.bt.plan)} (${(big.bt.plan / pt.plan * 100).toFixed(0)}% of the project plan).`);
+  const inf = r.towers.find(x => x.B.name === 'Infra');
+  if (inf && inf.bt.plan / pt.plan > 0.25) pts.push(`Infra is ${(inf.bt.plan / pt.plan * 100).toFixed(0)}% of the plan — timing of common works drives this project.`);
+  const sl = r.towers.filter(x => pt.has && !x.bt.has && x.due > 0);
+  if (sl.length) pts.push('No achieved cost yet on: ' + sl.map(x => x.B.name === 'ALL' ? 'project total' : 'Tower ' + x.B.name).join(', ') + '.');
+  return pts;
+}
+const RLAB = {nodata:['Not reported', 'bad'], behind:['Behind plan', 'bad'], near:['Slightly behind', 'warn'], ok:['On / above plan', 'ok']};
+function itemHTML(r) {
+  const chip = r.type === 'action' ? (r.status === 'done' ? '<span class="chip ok">Done</span>' : (r.due && r.due < todayStr() ? '<span class="chip bad">Overdue</span>' : '<span class="chip warn">Open</span>')) : `<span class="chip neu">${esc(r.type)}</span>`;
+  return `<div class="rvi">${chip} <span>${esc(r.text)}</span><div class="fnote">${esc(dlabel(r.date))} · ${esc(r.by)}${r.owner ? ' · Owner: ' + esc(r.owner) : ''}${r.due ? ' · Due ' + esc(dlabel(r.due)) : ''}${r.type === 'action' && isBoss() ? ` · <a href="#" data-rvst="${esc(r.id)}" data-to="${r.status === 'done' ? 'open' : 'done'}">${r.status === 'done' ? 'Re-open' : 'Mark done'}</a>` : ''}</div></div>`;
+}
+function renderReview() {
+  const A = rvAnalyse(), boss = isBoss();
+  let h = `<div class="qnote"><b>CEO review · ${esc(A.Q.meta.label)}</b> · as on ${esc(dlabel(todayStr()))} <button class="btn ghost" id="rvPrint" style="float:right;padding:5px 12px">Print meeting pack</button><br>Built from the signed plan and the achieved cost entered here. Every point is a rule on these numbers — nothing is guessed.${boss ? '' : ' <b>View only:</b> decisions and actions can be recorded by CEO or Admin.'}</div>`;
+  h += `<div class="kgrid">
+    <div class="kc"><div class="kl">Plan due to date</div><div class="kv">${cr(A.dueTot)}</div><div class="ks">Of ${cr(A.t.plan)} for the quarter</div></div>
+    <div class="kc"><div class="kl">Achieved</div><div class="kv" style="color:var(--blu)">${A.t.has ? cr(A.t.ach) : '—'}</div><div class="ks">${A.t.has ? pfmt(pct(A.t.ach, A.dueTot)) + ' of plan due to date' : 'Nothing entered yet'}</div></div>
+    <div class="kc"><div class="kl">Indicative close</div><div class="kv ${A.proj === null ? 'mut' : cls(A.pace)}">${A.proj === null ? '—' : cr(A.proj)}</div><div class="ks">${A.proj === null ? 'Needs achieved figures' : 'At the reported pace (' + A.pace.toFixed(0) + '% of plan)'}</div></div>
+    <div class="kc"><div class="kl">Projects to discuss</div><div class="kv ${A.rows.filter(r => r.risk === 'behind' || r.risk === 'nodata').length ? 'bad' : 'good'}">${A.rows.filter(r => r.risk === 'behind' || r.risk === 'nodata').length} / ${A.rows.length}</div><div class="ks">Behind plan or not reported</div></div>
+    <div class="kc"><div class="kl">Open actions</div><div class="kv ${A.acts.length ? 'warn' : 'good'}">${A.acts.length}</div><div class="ks">From earlier reviews</div></div></div>`;
+  h += '<div class="stitle">What needs attention</div><div class="rvins">' + A.ins.map(i => `<div class="rvin ${i.sev}"><b>${esc(i.t)}</b><span>${esc(i.x)}</span></div>`).join('') + '</div>';
+  if (A.acts.length) h += '<div style="height:18px"></div><div class="stitle">Open actions from earlier reviews</div><div class="box pad">' + A.acts.map(itemHTML).join('') + '</div>';
+  h += '<div style="height:22px"></div><div class="stitle">Project review <span class="fnote">Most urgent first · notes you add are saved and shown in the next meeting</span></div>';
+  A.rows.forEach((r, i) => {
+    const name = r.P.name, items = (DATA.reviews || []).filter(x => x.project === name).sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 6);
+    const isO = (name in rvOpen) ? rvOpen[name] : (i < 3 && r.risk !== 'ok');
+    const lab = RLAB[r.risk];
+    h += `<details class="rvp" data-n="${esc(name)}"${isO ? ' open' : ''}><summary><span class="rvn">${esc(name)}</span><span class="chip ${lab[1]}">${lab[0]}</span><span class="fnote">Plan ${cr(r.pt.plan)} · Achieved ${r.pt.has ? cr(r.pt.ach) : '—'} · ${pfmt(r.pt.has ? pct(r.pt.ach, r.pt.plan) : null)}</span></summary><div class="rvb">
+      <ul>${rvPoints(r, A).map(p => '<li>' + esc(p) + '</li>').join('')}</ul>
+      ${items.length ? '<div class="rvhist">' + items.map(itemHTML).join('') + '</div>' : ''}
+      ${boss ? `<div class="rvform" data-p="${esc(name)}"><select class="rt"><option value="decision">Decision</option><option value="action">Action</option><option value="note">Note</option></select><input class="rx" placeholder="What was decided / what must be done" maxlength="1000"><input class="ro" placeholder="Owner" maxlength="60"><input class="rd" type="date"><button class="btn pri rvadd">Add</button></div>` : ''}</div></details>`;
+  });
+  if (boss) h += `<div style="height:18px"></div><div class="stitle">General note</div><div class="rvform box pad" data-p=""><select class="rt"><option value="decision">Decision</option><option value="action">Action</option><option value="note">Note</option></select><input class="rx" placeholder="Not tied to one project" maxlength="1000"><input class="ro" placeholder="Owner" maxlength="60"><input class="rd" type="date"><button class="btn pri rvadd">Add</button></div>`;
+  const gen = (DATA.reviews || []).filter(x => !x.project).slice(-5).reverse();
+  if (gen.length) h += '<div class="box pad" style="margin-top:8px">' + gen.map(itemHTML).join('') + '</div>';
+  // track record
+  h += '<div style="height:22px"></div><div class="stitle">Track record <span class="fnote">Achieved as % of plan, quarter by quarter</span></div><div class="box scroll"><table><thead><tr><th>Project</th>' + DATA.quarters.map(x => `<th>${esc(x.quarter)}</th>`).join('') + '</tr></thead><tbody>';
+  A.rows.forEach(r => { h += `<tr><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase">${esc(r.P.name)}</td>` + DATA.quarters.map(x => { const PP = QMAP[x.quarter].pi[r.P.name]; if (!PP) return '<td class="mut">—</td>'; const tt = pTot(PP), p = tt.has ? pct(tt.ach, tt.plan) : null; return `<td class="${cls(p)}">${p === null ? '<span class="mut">not entered</span>' : pfmt(p)}</td>`; }).join('') + '</tr>'; });
+  return h + '</tbody></table></div>';
+}
+async function rvCall(action, payload) {
+  if (busy) return; busy = true;
+  try { const d = await api(action, Object.assign({userId:user.id, pin}, payload)); build(d); render(); toast('Saved'); }
+  catch (err) { toast('Not saved: ' + err.message); }
+  busy = false;
+}
+$('app').addEventListener('click', e => {
+  if (e.target.closest('#rvPrint')) { document.querySelectorAll('.rvp').forEach(d => d.open = true); window.print(); return; }
+  const st = e.target.closest('a[data-rvst]'); if (st) { e.preventDefault(); rvCall('reviewStatus', {id:st.dataset.rvst, status:st.dataset.to}); return; }
+  const add = e.target.closest('.rvadd'); if (!add) return;
+  const f = add.closest('.rvform'), text = f.querySelector('.rx').value.trim();
+  if (!text) { toast('Write the decision or action first'); return; }
+  rvCall('reviewAdd', {date:todayStr(), quarter:reviewQ(), project:f.dataset.p, type:f.querySelector('.rt').value, text, owner:f.querySelector('.ro').value.trim(), due:f.querySelector('.rd').value});
+});
+$('app').addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('rvp')) rvOpen[d.dataset.n] = d.open; }, true);
 
 // ─── ENTRY ───────────────────────────────────────────────────────
 function parseAmt(s) {
