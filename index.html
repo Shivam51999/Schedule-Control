@@ -235,7 +235,7 @@ function renderQ(q) {
   h += '</div></div></div></div>';
 
   // project table
-  h += `<div class="stitle">Project-wise <span class="fnote">Click a project for buildings${entry ? ' · enter achieved cost per building and month' : ''} · bar colour: green ≥${GOOD_PCT}%, amber ≥${WARN_PCT}%, red below (of plan for reported periods)</span></div>`;
+  h += `<div class="stitle">Project-wise <span class="fnote">Click a project to enter or see towers${entry ? ' · enter achieved cost per building and month' : ''} · bar colour: green ≥${GOOD_PCT}%, amber ≥${WARN_PCT}%, red below (of plan for reported periods)</span></div>`;
   h += '<div class="box scroll"><table><thead><tr><th>Project</th><th>Planned</th><th>Achieved</th><th>% of plan</th><th>Gap</th><th style="text-align:left">Progress</th><th>Status</th></tr></thead><tbody>';
   Q.projects.forEach(P => {
     const pt = pTot(P), pace = paceOf(pt), isOpen = !!open[q + '|' + P.name];
@@ -244,7 +244,27 @@ function renderQ(q) {
     if (isOpen) h += `<tr class="sub"><td colspan="7">${buildingTable(q, P, cols, entry)}</td></tr>`;
   });
   h += `</tbody><tfoot><tr><td>Total</td><td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '—'}</td><td>${t.has ? pfmt(pct(t.ach, t.plan)) : '—'}</td><td>${t.has ? inr(Math.abs(t.plan - t.ach)) : '—'}</td><td></td><td></td></tr></tfoot></table></div>`;
+  h += towerSection(q, cols);
   return h;
+}
+
+function tname(n) { return n === 'ALL' ? 'Project total (no tower split)' : n; }
+
+// Tower-wise breakdown: every project, every tower, always visible
+function towerSection(q, cols) {
+  const Q = QMAP[q];
+  const pc = cols.filter(mm => Q.projects.some(P => P.buildings.some(B => mm in B.plan || mm in B.ach)));
+  let h = `<div style="height:22px"></div><div class="stitle">Tower-wise breakdown <span class="fnote">Every project split by tower · small grey line = plan, figure below = achieved</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th>${pc.map(mm => `<th>${esc(mlabel(mm))}</th>`).join('')}<th>Planned</th><th>Achieved</th><th>% of plan</th><th>Gap</th></tr></thead><tbody>`;
+  const cell = (B, mm) => `<td class="mc">${mm in B.plan ? `<small>${inr(B.plan[mm])}</small>` : ''}${mm in B.ach ? inr(B.ach[mm]) : '<span class="mut">—</span>'}</td>`;
+  Q.projects.forEach(P => {
+    const pt = pTot(P), pace = paceOf(pt);
+    h += `<tr style="background:#f0f3f9"><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-size:14px">${esc(P.name)} <span class="fnote">· ${P.buildings.length} tower line${P.buildings.length === 1 ? '' : 's'}</span></td>${pc.map(mm => { let a = 0, pl = 0, has = false; P.buildings.forEach(B => { pl += B.plan[mm] || 0; if (mm in B.ach) { a += B.ach[mm]; has = true; } }); return `<td class="mc" style="font-weight:700"><small>${inr(pl)}</small>${has ? inr(a) : '<span class="mut">—</span>'}</td>`; }).join('')}<td><b>${inr(pt.plan)}</b></td><td><b>${pt.has ? inr(pt.ach) : '—'}</b></td><td class="${cls(pace)}">${pt.has ? pfmt(pct(pt.ach, pt.plan)) : '—'}</td><td>${pt.has ? inr(Math.abs(pt.plan - pt.ach)) : '—'}</td></tr>`;
+    P.buildings.forEach(B => {
+      const bt = bTot(B), bp = paceOf(bt);
+      h += `<tr><td style="padding-left:28px">${B.name === 'ALL' ? '<span class="mut">' + esc(tname(B.name)) + '</span>' : B.name === 'Infra' ? '<b>Infra</b> <span class="mut">(common works)</span>' : 'Tower <b>' + esc(B.name) + '</b>'}</td>${pc.map(mm => cell(B, mm)).join('')}<td>${inr(bt.plan)}</td><td>${bt.has ? inr(bt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(bp)}">${bt.has ? pfmt(pct(bt.ach, bt.plan)) : '—'}</td><td>${bt.has ? `<span class="${bt.plan - bt.ach > 0 ? 'bad' : 'good'}">${inr(Math.abs(bt.plan - bt.ach))}</span>` : '<span class="mut">—</span>'}</td></tr>`;
+    });
+  });
+  return h + '</tbody></table></div>';
 }
 
 function buildingTable(q, P, cols, entry) {
@@ -288,7 +308,29 @@ function renderFY(qs) {
   let h = `<div class="qnote"><b>Full year to date</b> — adds up every signed quarter. Achieved for a quarter that has not been entered yet shows “—” and is not counted as zero.</div>`;
   h += kpis(T, `<div class="kc"><div class="kl">Quarters signed</div><div class="kv">${qs.length}</div><div class="ks">${qs.join(' · ')}</div></div>`);
   h += `<div class="stitle">Project × quarter</div><div class="box scroll"><table><thead><tr><th>Project</th>${qs.map(q => `<th>${q} plan</th><th>${q} achieved</th>`).join('')}<th>FY plan</th><th>FY achieved</th><th>% of plan</th></tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total</td>${foot}<td>${inr(T.plan)}</td><td>${T.has ? inr(T.ach) : '—'}</td><td>${T.has ? pfmt(pct(T.ach, T.plan)) : '—'}</td></tr></tfoot></table></div>`;
+  h += fyTowers(qs);
   return h;
+}
+
+function fyTowers(qs) {
+  const order = [], seen = {};
+  qs.forEach(q => QMAP[q].projects.forEach(P => P.buildings.forEach(B => { const k = P.name + '|' + B.name; if (!seen[k]) { seen[k] = 1; order.push([P.name, B.name]); } })));
+  const names = []; order.forEach(o => { if (names.indexOf(o[0]) < 0) names.push(o[0]); });
+  let h = `<div style="height:22px"></div><div class="stitle">Tower-wise breakdown <span class="fnote">Every project split by tower, quarter by quarter</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th>${qs.map(q => `<th>${q} plan</th><th>${q} achieved</th>`).join('')}<th>FY plan</th><th>FY achieved</th><th>% of plan</th></tr></thead><tbody>`;
+  names.forEach(n => {
+    h += `<tr style="background:#f0f3f9"><td colspan="${qs.length * 2 + 4}" style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-size:14px">${esc(n)}</td></tr>`;
+    order.filter(o => o[0] === n).forEach(o => {
+      let fy = {plan:0, ach:0, has:false, rep:0}, cells = '';
+      qs.forEach(q => {
+        const P = QMAP[q].pi[n], B = P && P.bi[o[1]];
+        if (!B) { cells += '<td class="mut">—</td><td class="mut">—</td>'; return; }
+        const t = bTot(B); fy = agg([fy, t]);
+        cells += `<td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '<span class="mut">—</span>'}</td>`;
+      });
+      h += `<tr><td style="padding-left:28px">${o[1] === 'ALL' ? '<span class="mut">' + esc(tname(o[1])) + '</span>' : o[1] === 'Infra' ? '<b>Infra</b> <span class="mut">(common works)</span>' : 'Tower <b>' + esc(o[1]) + '</b>'}</td>${cells}<td>${inr(fy.plan)}</td><td>${fy.has ? inr(fy.ach) : '—'}</td><td class="${cls(paceOf(fy))}">${fy.has ? pfmt(pct(fy.ach, fy.plan)) : '—'}</td></tr>`;
+    });
+  });
+  return h + '</tbody></table></div>';
 }
 
 // ─── ENTRY ───────────────────────────────────────────────────────
