@@ -167,9 +167,13 @@ const statusTxt = p => p === null ? 'Not reported' : p >= GOOD_PCT ? 'On / above
 
 async function api(action, payload) {
   if (API_URL.indexOf('PASTE_') === 0) throw new Error('API_URL is not set at the top of this file');
-  const res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({action}, payload))});
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const j = await res.json();
+  if (API_URL.indexOf('script.google.com') >= 0 && !/\/exec$/.test(API_URL)) throw new Error('API_URL must be the Web app URL ending in /exec (not /dev, not the editor link)');
+  let res;
+  try { res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({action}, payload))}); }
+  catch (e) { throw new Error('Cannot reach the Apps Script. Open API_URL in a new browser tab: if it asks you to sign in or shows an error page, set “Who has access” to Anyone and deploy a New version.'); }
+  if (!res.ok) throw new Error('Apps Script answered HTTP ' + res.status);
+  let j;
+  try { j = await res.json(); } catch (e) { throw new Error('Apps Script did not return data. It probably has an error: open Executions in Apps Script to see it.'); }
   if (j.error) throw new Error(j.error);
   return j;
 }
