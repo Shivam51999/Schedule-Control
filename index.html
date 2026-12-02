@@ -61,6 +61,10 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .mc small{display:block;color:var(--mut);font-size:10px}
 .mc input{width:130px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 7px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}
 .mc input:focus{outline:none;border-color:var(--acc)}.mc input.dirty{border-color:var(--acc);background:#fff8ec}
+.sg{width:100%;border-collapse:collapse}.sg th{background:#f0f3f9;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--mut);padding:8px 8px;text-align:left}.sg td{padding:5px 6px;border-top:1px solid var(--bd)}
+.sg input{width:100%;border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font:inherit;font-size:12px}.sg input.num{text-align:right;font-variant-numeric:tabular-nums;min-width:120px}.sg input:focus{outline:none;border-color:var(--acc)}
+.sg tfoot td{font-weight:700;background:#f7f9fc}.sg .x{background:none;border:0;color:var(--red);font-size:16px;cursor:pointer}
+.frm{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.frm label{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);margin-bottom:4px}.frm input,.frm select{border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:#fff}
 .savebar{position:sticky;bottom:0;display:none;gap:12px;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--acc);border-radius:12px;padding:12px 18px;margin:16px 0;box-shadow:0 6px 24px rgba(20,28,45,.15)}
 .savebar.show{display:flex}
 .lg{display:flex;gap:16px;font-size:11px;color:var(--mut);margin:0 0 10px;flex-wrap:wrap;align-items:center}
@@ -112,7 +116,7 @@ select.rsn{border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inh
 <header>
   <div>
     <h1>Engineering Targets</h1>
-    <div class="hsub">FY 2026-27 · Signed-off cost plan vs achievement · All projects</div>
+    <div class="hsub" id="hsub">Signed-off cost plan vs achievement · All projects</div>
   </div>
   <div class="hright">
     <span class="chip neu" id="refAt">Not loaded</span>
@@ -125,7 +129,7 @@ select.rsn{border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inh
 <div id="app"><div class="msg">Sign in to view the signed-off targets.</div></div>
 <div class="savebar" id="savebar"><span id="saveTxt"></span><span><button class="btn ghost" id="discBtn">Discard</button> <button class="btn pri" id="saveBtn">Save achieved cost</button></span></div>
 
-<footer>MANGALAM · ENGINEERING TARGETS · Plan figures are the signed copies (08-10-2026) and cannot be edited here</footer>
+<footer>MANGALAM · ENGINEERING TARGETS · Signed-off plans are locked; only Admin can set new quarters</footer>
 </div>
 
 <div class="login" id="login">
@@ -149,6 +153,7 @@ const WARN_PCT = 80;    // amber from here up to GOOD_PCT, red below
 
 // ─── STATE ───────────────────────────────────────────────────────
 let user = null, pin = '', DATA = null, QMAP = {}, curQ = null, open = {}, edits = {}, busy = false;
+let curFY = null, setQ = null, setRows = null, setDirty = false, setPref = false;
 
 // ─── HELPERS ─────────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -208,18 +213,31 @@ const isAdm = () => user && ['admin', 'administrator'].indexOf(String(user.role 
 const isLocked = q => String(QMAP[q].meta.actualsLocked).toUpperCase() === 'Y';
 const canEnter = q => roleOk() && (!isLocked(q) || isAdm());   // signed quarters: Admin only
 
+const VQ = () => DATA.quarters.filter(x => x.fy === curFY);
+function pickFY() {
+  const fys = DATA.quarters.map(x => x.fy).filter((v, i, a) => a.indexOf(v) === i);
+  if (fys.indexOf(curFY) >= 0) return fys;
+  const ym = todayStr().slice(0, 7), hit = DATA.quarters.filter(x => String(x.months).indexOf(ym) >= 0);
+  curFY = hit.length ? hit[0].fy : fys[fys.length - 1];
+  return fys;
+}
 // ─── RENDER ──────────────────────────────────────────────────────
 function render() {
   if (!DATA) return;
-  const qs = DATA.quarters.map(q => q.quarter);
-  if (curQ !== 'FY' && curQ !== 'REVIEW' && curQ !== 'CASH' && !QMAP[curQ]) curQ = qs[qs.length - 1];
-  let h = '<div class="tabs">';
+  const fys = pickFY();
+  const qs = VQ().map(q => q.quarter);
+  if (curQ !== 'FY' && curQ !== 'REVIEW' && curQ !== 'CASH' && curQ !== 'SET' && !(QMAP[curQ] && QMAP[curQ].meta.fy === curFY)) curQ = qs[qs.length - 1];
+  if (curQ === 'SET' && !isAdm()) curQ = qs[qs.length - 1];
+  $('hsub').textContent = String(curFY).replace(/^FY/, 'FY ') + ' · Signed-off cost plan vs achievement · All projects';
+  let h = '';
+  if (fys.length > 1) h += '<div style="margin-bottom:10px"><label style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);margin-right:8px">Financial year</label><select id="fysel" class="rsn" style="width:auto;min-width:150px">' + fys.map(f => `<option value="${esc(f)}"${f === curFY ? ' selected' : ''}>${esc(String(f).replace(/^FY/, 'FY '))}</option>`).join('') + '</select></div>';
+  h += '<div class="tabs">';
   qs.forEach(q => {
     const m = QMAP[q].meta, t = qTot(q);
     h += `<button class="tab${curQ === q ? ' ac' : ''}" data-q="${esc(q)}"><b>${esc(q)}</b><span>${esc(String(m.label).replace(/^Q\d\s*·\s*/, ''))} · ${t.has ? pfmt(pct(t.ach, t.plan)) + ' achieved' : 'achieved not entered'}</span></button>`;
   });
-  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>FY 2026-27 · all signed quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button><button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>CEO Review</b><span>Insights · agenda · decisions</span></button></div>`;
-  h += curQ === 'REVIEW' ? renderReview() : curQ === 'CASH' ? renderCash() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
+  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>${esc(String(curFY).replace(/^FY/, 'FY '))} · all quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button><button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>CEO Review</b><span>Insights · agenda · decisions</span></button>${isAdm() ? `<button class="tab${curQ === 'SET' ? ' ac' : ''}" data-q="SET"><b>Set targets</b><span>Admin · new quarter / year</span></button>` : ''}</div>`;
+  h += curQ === 'SET' ? renderSet() : curQ === 'REVIEW' ? renderReview() : curQ === 'CASH' ? renderCash() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
   $('app').innerHTML = h;
   updateSave();
 }
@@ -260,8 +278,8 @@ function renderQ(q) {
   if (Q.projects.some(P => P.buildings.some(B => 'Q' in B.ach && Object.keys(B.plan).some(k => k !== 'Q')))) h += '<div class="fnote" style="margin-top:6px">Some achieved figures were signed for the whole quarter only, so they appear on the “Whole quarter” line rather than in a month.</div>';
   h += '</div>';
   h += '<div><div class="stitle">Quarters at a glance</div><div class="box pad"><div class="lg"><span><i style="background:var(--plan)"></i>Planned</span><span><i style="background:var(--ach)"></i>Achieved</span></div><div class="qb">';
-  const mx = Math.max(...DATA.quarters.map(x => qTot(x.quarter).plan), 1);
-  DATA.quarters.forEach(x => {
+  const mx = Math.max(...VQ().map(x => qTot(x.quarter).plan), 1);
+  VQ().forEach(x => {
     const tt = qTot(x.quarter);
     h += `<b>${esc(x.quarter)}</b><div><div class="t"><i style="width:${tt.plan / mx * 100}%;background:var(--plan)"></i></div><div class="t"><i style="width:${tt.ach / mx * 100}%;background:var(--ach)"></i></div></div><span>${cr(tt.plan)}<br><span class="${cls(pct(tt.ach, tt.plan))}">${tt.has ? pfmt(pct(tt.ach, tt.plan)) : 'not entered'}</span></span>`;
   });
@@ -372,7 +390,7 @@ let rvOpen = {};
 const isBoss = () => user && ['admin', 'administrator', 'ceo'].indexOf(String(user.role || '').toLowerCase().replace(/[^a-z]/g, '')) >= 0;
 const todayStr = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
 function reviewQ() {
-  const ym = todayStr().slice(0, 7), qs = DATA.quarters.map(q => q.quarter);
+  const ym = todayStr().slice(0, 7), qs = VQ().map(q => q.quarter);
   const hit = qs.filter(q => QMAP[q].months.indexOf(ym) >= 0);
   return hit.length ? hit[0] : qs[qs.length - 1];
 }
@@ -380,7 +398,7 @@ function rvAnalyse() {
   const q = reviewQ(), Q = QMAP[q], t = qTot(q), now = new Date(), ym = todayStr().slice(0, 7);
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const fr = mm => mm === 'Q' ? Q.months.reduce((s, x) => s + fr(x), 0) / Q.months.length : mm < ym ? 1 : mm === ym ? now.getDate() / dim : 0;
-  const qi = DATA.quarters.findIndex(x => x.quarter === q), prevQ = qi > 0 ? DATA.quarters[qi - 1].quarter : null;
+  const qi = VQ().findIndex(x => x.quarter === q), prevQ = qi > 0 ? VQ()[qi - 1].quarter : null;
   const last = Q.months[Q.months.length - 1];
   const rows = Q.projects.map(P => {
     const pt = pTot(P); let due = 0, lastPlan = 0;
@@ -392,7 +410,7 @@ function rvAnalyse() {
     });
     const pace = paceOf(pt);
     const risk = !pt.has ? (due > 0 ? 'nodata' : 'ok') : pace < WARN_PCT ? 'behind' : pace < GOOD_PCT ? 'near' : 'ok';
-    const hist = DATA.quarters.filter(x => x.quarter !== q).map(x => { const PP = QMAP[x.quarter].pi[P.name]; if (!PP) return null; const tt = pTot(PP); return tt.has ? {q:x.quarter, p:pct(tt.ach, tt.plan)} : null; }).filter(Boolean);
+    const hist = VQ().filter(x => x.quarter !== q).map(x => { const PP = QMAP[x.quarter].pi[P.name]; if (!PP) return null; const tt = pTot(PP); return tt.has ? {q:x.quarter, p:pct(tt.ach, tt.plan)} : null; }).filter(Boolean);
     return {P, pt, due, pace, risk, towers, hist, lastShare:pt.plan ? lastPlan / pt.plan : 0, dueGap:due - pt.ach};
   });
   const rank = {nodata:0, behind:1, near:2, ok:3};
@@ -471,8 +489,8 @@ function renderReview() {
   const gen = (DATA.reviews || []).filter(x => !x.project).slice(-5).reverse();
   if (gen.length) h += '<div class="box pad" style="margin-top:8px">' + gen.map(itemHTML).join('') + '</div>';
   // track record
-  h += '<div style="height:22px"></div><div class="stitle">Track record <span class="fnote">Achieved as % of plan, quarter by quarter</span></div><div class="box scroll"><table><thead><tr><th>Project</th>' + DATA.quarters.map(x => `<th>${esc(x.quarter)}</th>`).join('') + '</tr></thead><tbody>';
-  A.rows.forEach(r => { h += `<tr><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase">${esc(r.P.name)}</td>` + DATA.quarters.map(x => { const PP = QMAP[x.quarter].pi[r.P.name]; if (!PP) return '<td class="mut">—</td>'; const tt = pTot(PP), p = tt.has ? pct(tt.ach, tt.plan) : null; return `<td class="${cls(p)}">${p === null ? '<span class="mut">not entered</span>' : pfmt(p)}</td>`; }).join('') + '</tr>'; });
+  h += '<div style="height:22px"></div><div class="stitle">Track record <span class="fnote">Achieved as % of plan, quarter by quarter</span></div><div class="box scroll"><table><thead><tr><th>Project</th>' + VQ().map(x => `<th>${esc(x.quarter)}</th>`).join('') + '</tr></thead><tbody>';
+  A.rows.forEach(r => { h += `<tr><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase">${esc(r.P.name)}</td>` + VQ().map(x => { const PP = QMAP[x.quarter].pi[r.P.name]; if (!PP) return '<td class="mut">—</td>'; const tt = pTot(PP), p = tt.has ? pct(tt.ach, tt.plan) : null; return `<td class="${cls(p)}">${p === null ? '<span class="mut">not entered</span>' : pfmt(p)}</td>`; }).join('') + '</tr>'; });
   return h + '</tbody></table></div>';
 }
 async function rvCall(action, payload) {
@@ -590,7 +608,7 @@ function rvExtras(A) {
 // 5 · progress curve (cumulative)
 function monthSeries(pf) {
   const out = [];
-  DATA.quarters.forEach(qq => {
+  VQ().forEach(qq => {
     const Q = QMAP[qq.quarter], ms = Q.months, plan = ms.map(() => 0), ach = ms.map(() => null);
     Q.projects.forEach(P => {
       if (pf !== 'ALL' && P.name !== pf) return;
@@ -626,7 +644,7 @@ function lineChart(labels, series, label) {
   labels.forEach((l, i) => { s += `<rect x="${X(i) - step / 2}" y="${T}" width="${step}" height="${H - T - B}" fill="transparent"><title>${esc(l)}\n${series.map(se => se.name + ': ' + (se.v[i] === null ? '—' : inr(se.v[i]))).join('\n')}</title></rect>`; });
   return s + '</svg>';
 }
-function projNames() { const n = []; DATA.quarters.forEach(q => QMAP[q.quarter].projects.forEach(P => { if (n.indexOf(P.name) < 0) n.push(P.name); })); return n; }
+function projNames() { const n = []; VQ().forEach(q => QMAP[q.quarter].projects.forEach(P => { if (n.indexOf(P.name) < 0) n.push(P.name); })); return n; }
 function projSelect(id, cur, allowAll) { return `<label>Project <select id="${id}">${allowAll ? `<option value="ALL"${cur === 'ALL' ? ' selected' : ''}>All projects</option>` : ''}${projNames().map(n => `<option${cur === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`; }
 function curveBox() {
   const ser = monthSeries(curveProj);
@@ -634,7 +652,7 @@ function curveBox() {
 }
 
 // 2 · spend vs collections
-const fyMonths = () => DATA.quarters.reduce((a, q) => a.concat(QMAP[q.quarter].months), []);
+const fyMonths = () => VQ().reduce((a, q) => a.concat(QMAP[q.quarter].months), []);
 function parseMonthLabel(s) {
   s = String(s).trim(); if (/^\d{4}-\d{2}$/.test(s)) return s;
   const m = /^([A-Za-z]{3})[A-Za-z]*[\s\-\/]*(\d{2,4})$/.exec(s); if (!m) return null;
@@ -730,9 +748,64 @@ $('app').addEventListener('change', e => {   // tidy formatting after typing
 });
 $('app').addEventListener('click', e => {
   const tab = e.target.closest('.tab');
-  if (tab) { if (Object.keys(edits).length && !confirm('You have unsaved changes. Discard them?')) return; edits = {}; curQ = tab.dataset.q; render(); return; }
+  if (tab) { if ((Object.keys(edits).length || setDirty) && !confirm('You have unsaved changes. Discard them?')) return; edits = {}; setDirty = false; setRows = null; curQ = tab.dataset.q; render(); return; }
   const pj = e.target.closest('tr.pj');
   if (pj) { const k = curQ + '|' + pj.dataset.p; open[k] = !open[k]; render(); }
+});
+
+$('app').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'crFy' || t.id === 'crQ') { const v = qPreview(+$('crFy').value, +$('crQ').value); $('crPrev').textContent = v ? 'Will create: ' + v : 'Enter a valid year, for example 2027'; return; }
+  const sf = t.dataset && t.dataset.sf; if (!sf || !setRows) return;
+  const i = +t.closest('tr').dataset.i, r = setRows[i];
+  if (sf === 'p') r.p = t.value; else if (sf === 'b') r.b = t.value; else r.v[+sf.slice(1)] = t.value;
+  setDirty = true; sgTotals();
+});
+$('app').addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'fysel') {
+    if ((Object.keys(edits).length || setDirty) && !confirm('You have unsaved changes. Discard them?')) { t.value = curFY; return; }
+    edits = {}; setDirty = false; setRows = null; curFY = t.value;
+    const ym = todayStr().slice(0, 7), vq = VQ(), hit = vq.filter(x => String(x.months).indexOf(ym) >= 0);
+    curQ = (hit.length ? hit[0] : vq[vq.length - 1]).quarter; render(); return;
+  }
+  if (t.id === 'setSel') {
+    if (setDirty && !confirm('You have unsaved changes. Discard them?')) { t.value = setQ; return; }
+    setQ = t.value; setRows = null; render();
+  }
+});
+$('app').addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t || curQ !== 'SET') return;
+  if (t.id === 'crGo') {
+    const d = await setCall('quarterCreate', {fyStart:+$('crFy').value, qn:+$('crQ').value, note:$('crNote').value.trim()});
+    if (d) { setQ = d.created; setRows = null; setDirty = false; curFY = QMAP[setQ].meta.fy; render(); toast('Created ' + setQ + '. Now enter its targets.'); }
+  } else if (t.id === 'sgAdd') {
+    setRows.push({p:'', b:'', v:QMAP[setQ].months.map(() => '')}); setDirty = true; render();
+    const rs = $('sgBody').rows; rs[rs.length - 1].querySelector('input').focus();
+  } else if (t.dataset.del !== undefined) {
+    setRows.splice(+t.dataset.del, 1); setDirty = true; render();
+  } else if (t.id === 'sgPasteGo') {
+    const months = QMAP[setQ].months, lines = $('sgPaste').value.split(/\r?\n/).filter(l => l.trim()); let n = 0;
+    for (const ln of lines) {
+      const c = ln.split('\t'); if (c.length < 3) { toast('Each line needs Project, Tower and the month amounts, separated by tabs (copy straight from Excel).'); return; }
+      const p = c[0].trim(), b = (c[1].trim() || 'ALL'), v = months.map((mm, j) => { const a = parseAmt(c[2 + j] === undefined ? '' : c[2 + j]); return a === '' ? '' : a; });
+      if (v.some(x => typeof x === 'number' && Number.isNaN(x))) { toast('A pasted amount is not a number: ' + ln.slice(0, 60)); return; }
+      const ex = setRows.find(r => r.p.trim() === p && (r.b.trim() || 'ALL') === b), vs = v.map(String);
+      if (ex) ex.v = vs; else setRows.push({p, b, v:vs}); n++;
+    }
+    if (n) { setDirty = true; render(); toast('Added / updated ' + n + ' row' + (n === 1 ? '' : 's') + '. Press Save targets.'); }
+  } else if (t.id === 'sgSave') {
+    let rows; try { rows = sgCollect(); } catch (err) { toast(err.message); return; }
+    if (!rows.length) { toast('Enter at least one amount first'); return; }
+    const skipped = setRows.filter(r => r.p.trim()).length - rows.length;
+    const d = await setCall('targetsSave', {quarter:setQ, rows});
+    if (d) { setRows = null; setDirty = false; render(); toast('Targets saved' + (d.changes ? ' · ' + d.changes + ' change' + (d.changes === 1 ? '' : 's') + ' logged' : ' · no changes') + (skipped > 0 ? ' · ' + skipped + ' row(s) without amounts were not saved' : '')); }
+  } else if (t.id === 'soGo') {
+    if (setDirty) { toast('Save your targets first, then sign off'); return; }
+    if (!confirm('Sign off ' + setQ + ' and lock its targets? After this the plan cannot be changed from the app.')) return;
+    const d = await setCall('quarterSignOff', {quarter:setQ, signedBy:$('soBy').value.trim()});
+    if (d) { setRows = null; render(); toast(setQ + ' signed off and locked'); }
+  }
 });
 $('discBtn').onclick = () => { edits = {}; render(); };
 $('saveBtn').onclick = async () => {
@@ -744,6 +817,102 @@ $('saveBtn').onclick = async () => {
   } catch (err) { toast('Not saved: ' + err.message); }
   busy = false; $('saveBtn').disabled = false;
 };
+
+
+// ─── ADMIN: SET TARGETS ──────────────────────────────────────────
+const SPANS = [['Apr–Jun', 4], ['Jul–Sep', 7], ['Oct–Dec', 10], ['Jan–Mar', 1]];
+function qPreview(fs, qn) {
+  if (!(fs >= 2020 && fs <= 2100) || !(qn >= 1 && qn <= 4)) return '';
+  const yr = qn === 4 ? fs + 1 : fs, key = fs === 2026 ? 'Q' + qn : 'Q' + qn + ' FY' + String(fs).slice(2) + '-' + String(fs + 1).slice(2);
+  return key + ' · ' + SPANS[qn - 1][0] + ' ' + yr + ' · FY' + fs + '-' + String(fs + 1).slice(2);
+}
+function nextQuarterDefault() {
+  const all = DATA.quarters, last = all[all.length - 1];
+  const ms = String(last.months).split(',').filter(Boolean), lm = ms[ms.length - 1];
+  const d = new Date(+lm.slice(0, 4), +lm.slice(5, 7), 1);          // first day of the month after the last quarter
+  const m = d.getMonth() + 1, y = d.getFullYear();
+  return {fs: m >= 4 ? y : y - 1, qn: Math.floor(((m - 4 + 12) % 12) / 3) + 1};
+}
+function setInit(q) {
+  const Q = QMAP[q]; setRows = []; setPref = false;
+  Q.projects.forEach(P => P.buildings.forEach(B => setRows.push({p:P.name, b:B.name, v:Q.months.map(m => B.plan[m] === undefined ? '' : String(B.plan[m]))})));
+  if (!setRows.length) {                                              // empty quarter: start from the towers of the latest quarter that has some
+    const prev = DATA.quarters.filter(x => x.quarter !== q && QMAP[x.quarter].projects.length).pop();
+    if (prev) { QMAP[prev.quarter].projects.forEach(P => P.buildings.forEach(B => { if (B.name !== 'Q') setRows.push({p:P.name, b:B.name, v:Q.months.map(() => '')}); })); setPref = !!setRows.length; }
+  }
+  setDirty = false;
+}
+function renderSet() {
+  if (!isAdm()) return '<div class="msg err">Only Admin can set targets.</div>';
+  const all = DATA.quarters;
+  if (!setQ || !QMAP[setQ]) { const dr = all.filter(x => String(x.locked).toUpperCase() !== 'Y'); setQ = (dr.length ? dr[0] : all[all.length - 1]).quarter; setRows = null; }
+  if (!setRows) setInit(setQ);
+  const nd = nextQuarterDefault(), Q = QMAP[setQ], m = Q.meta, months = Q.months, locked = String(m.locked).toUpperCase() === 'Y';
+  let h = '<div class="qnote"><b>Set targets (Admin only)</b><br>1) Create a quarter. 2) Enter the plan for each project and tower. 3) Sign off to lock it. Once signed off, the plan cannot be changed from this page, and every change before that is logged.</div>';
+  h += `<div class="stitle">1 · Create a quarter <span class="fnote">Financial year runs April to March</span></div><div class="box pad"><div class="frm">
+    <div><label>FY starting April of</label><input id="crFy" type="number" min="2020" max="2100" value="${nd.fs}" style="width:110px"></div>
+    <div><label>Quarter</label><select id="crQ">${SPANS.map((sp, i) => `<option value="${i + 1}"${i + 1 === nd.qn ? ' selected' : ''}>Q${i + 1} · ${sp[0]}</option>`).join('')}</select></div>
+    <div style="flex:1;min-width:200px"><label>Note (optional)</label><input id="crNote" style="width:100%" placeholder="e.g. Signed plan dated …"></div>
+    <button class="btn pri" id="crGo">Create quarter</button></div>
+    <div class="fnote" style="margin-top:8px" id="crPrev">Will create: ${esc(qPreview(nd.fs, nd.qn))}</div></div>`;
+  h += `<div style="height:22px"></div><div class="stitle">2 · Enter the plan <span class="fnote">Amounts in ₹. Leave a month blank if there is no plan for it.</span></div><div class="box pad">
+    <div class="frm" style="margin-bottom:12px"><div><label>Quarter</label><select id="setSel">${all.map(x => `<option value="${esc(x.quarter)}"${x.quarter === setQ ? ' selected' : ''}>${esc(x.quarter)} · ${esc(x.label)} · ${String(x.locked).toUpperCase() === 'Y' ? 'signed off' : 'DRAFT'}</option>`).join('')}</select></div></div>`;
+  if (locked) {
+    const t = qTot(setQ);
+    h += `<div class="qnote"><span class="chip ok">Signed off ${esc(dlabel(m.signedOn))}${m.signedBy ? ' · ' + esc(m.signedBy) : ''}</span> ${esc(setQ)} is locked. Plan total <b>${cr(t.plan)}</b> across ${QMAP[setQ].projects.length} projects. Targets of a signed-off quarter cannot be changed from the app.</div></div>`;
+    return h;
+  }
+  const projs = projNamesAll(), towers = ['ALL'].concat(towerNamesAll());
+  h += `<datalist id="dlP">${projs.map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="dlT">${towers.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+  if (setPref) h += `<div class="fnote" style="margin-bottom:8px;color:var(--acc)">Projects and towers copied from the previous quarter with blank amounts. Fill the amounts, add or delete rows, then save.</div>`;
+  h += `<div class="scroll"><table class="sg"><thead><tr><th style="min-width:160px">Project</th><th style="min-width:110px">Tower (ALL = project total)</th>${months.map(mm => `<th style="text-align:right">${esc(mlabel(mm))}</th>`).join('')}<th style="text-align:right">Total</th><th></th></tr></thead><tbody id="sgBody">`;
+  setRows.forEach((r, i) => { h += setRowHtml(r, i, months); });
+  h += `</tbody><tfoot><tr><td colspan="2">Quarter total</td>${months.map((mm, j) => `<td style="text-align:right" id="sgc${j}"></td>`).join('')}<td style="text-align:right" id="sgT"></td><td></td></tr></tfoot></table></div>
+    <div class="frm" style="margin-top:12px"><button class="btn" id="sgAdd">+ Add row</button><button class="btn pri" id="sgSave">Save targets</button><span class="fnote" id="sgState"></span></div>
+    <div style="margin-top:16px"><label style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut)">Paste from Excel <span style="text-transform:none;letter-spacing:0">· columns: Project, Tower, ${months.map(mlabel).join(', ')}</span></label>
+    <textarea id="sgPaste" rows="4" style="width:100%;border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit;font-size:12px;margin-top:4px" placeholder="Miraya\tA\t5000000\t6000000\t7000000"></textarea>
+    <button class="btn" id="sgPasteGo" style="margin-top:6px">Add pasted rows</button></div>
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)" class="frm"><div><label>Signed by</label><input id="soBy" value="${esc(user.name)}" style="width:200px"></div><button class="btn" id="soGo">Sign off &amp; lock ${esc(setQ)}</button><span class="fnote">Save first. After sign-off the plan is locked; PM can still enter achieved cost.</span></div></div>`;
+  setTimeout(sgTotals, 0);
+  return h;
+}
+function setRowHtml(r, i, months) {
+  return `<tr data-i="${i}"><td><input list="dlP" data-sf="p" value="${esc(r.p)}" maxlength="60"></td><td><input list="dlT" data-sf="b" value="${esc(r.b)}" maxlength="40"></td>${months.map((mm, j) => `<td><input class="num" data-sf="v${j}" inputmode="decimal" value="${esc(r.v[j])}"></td>`).join('')}<td style="text-align:right" class="sgrt"></td><td><button class="x" data-del="${i}" title="Delete row">×</button></td></tr>`;
+}
+function projNamesAll() { const n = []; DATA.quarters.forEach(q => QMAP[q.quarter].projects.forEach(P => { if (n.indexOf(P.name) < 0) n.push(P.name); })); return n; }
+function towerNamesAll() { const n = []; DATA.quarters.forEach(q => QMAP[q.quarter].projects.forEach(P => P.buildings.forEach(B => { if (B.name !== 'ALL' && B.name !== 'Q' && n.indexOf(B.name) < 0) n.push(B.name); }))); return n; }
+function sgTotals() {
+  if (!setRows || !$('sgBody')) return;
+  const nm = QMAP[setQ].months.length, col = Array(nm).fill(0); let tot = 0;
+  [...$('sgBody').rows].forEach(tr => {
+    const r = setRows[+tr.dataset.i]; if (!r) return; let rt = 0;
+    r.v.forEach((x, j) => { const a = parseAmt(x); if (typeof a === 'number' && !Number.isNaN(a)) { rt += a; col[j] += a; } });
+    tr.querySelector('.sgrt').textContent = rt ? inr(rt) : '—'; tot += rt;
+  });
+  col.forEach((c, j) => { const e = $('sgc' + j); if (e) e.textContent = c ? inr(c) : '—'; });
+  if ($('sgT')) $('sgT').textContent = tot ? inr(tot) : '—';
+  if ($('sgState')) $('sgState').textContent = setDirty ? 'Unsaved changes' : '';
+}
+function sgCollect() {
+  const months = QMAP[setQ].months, rows = [];
+  for (const r of setRows) {
+    const p = r.p.trim(), b = r.b.trim() || 'ALL', values = {}; let any = false;
+    for (let j = 0; j < months.length; j++) {
+      const a = parseAmt(r.v[j]); if (a === '') continue;
+      if (typeof a !== 'number' || Number.isNaN(a)) throw new Error('Amount is not a number for ' + (p || 'a row') + ' · ' + b + ': “' + r.v[j] + '”');
+      values[months[j]] = a; any = true;
+    }
+    if (!p) { if (any) throw new Error('A row has amounts but no project name'); continue; }
+    if (any) rows.push({project:p, building:b, values});
+  }
+  return rows;
+}
+async function setCall(action, payload, okMsg) {
+  if (busy) return; busy = true;
+  try { const d = await api(action, Object.assign({userId:user.id, pin}, payload)); build(d); return d; }
+  catch (err) { toast('Not saved: ' + err.message); return null; }
+  finally { busy = false; }
+}
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
 function stamp() { const n = new Date(); $('refAt').textContent = 'Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
