@@ -175,7 +175,9 @@ function agg(list) { return list.reduce((a, t) => ({plan:a.plan + t.plan, ach:a.
 function qTot(q) { return agg(QMAP[q].projects.map(pTot)); }
 const paceOf = t => t.has ? pct(t.ach, t.rep) : null;   // achieved vs plan of the periods actually reported
 const roleOk = () => user && ['admin', 'administrator', 'pm', 'sitepm', 'projectmanager'].indexOf(String(user.role || '').toLowerCase().replace(/[^a-z]/g, '')) >= 0;
-const canEnter = q => roleOk() && String(QMAP[q].meta.actualsLocked).toUpperCase() !== 'Y';
+const isAdm = () => user && ['admin', 'administrator'].indexOf(String(user.role || '').toLowerCase().replace(/[^a-z]/g, '')) >= 0;
+const isLocked = q => String(QMAP[q].meta.actualsLocked).toUpperCase() === 'Y';
+const canEnter = q => roleOk() && (!isLocked(q) || isAdm());   // signed quarters: Admin only
 
 // ─── RENDER ──────────────────────────────────────────────────────
 function render() {
@@ -210,9 +212,9 @@ function renderQ(q) {
   const cols = hasQ ? months.concat(['Q']) : months;
   const entry = canEnter(q);
   const signed = m.signedOn ? `<span class="chip ok">Signed off ${esc(dlabel(m.signedOn))}${m.signedBy ? ' · ' + esc(m.signedBy) : ''}</span>` : '<span class="chip warn">Draft — not signed off</span>';
-  const locked = String(m.actualsLocked).toUpperCase() === 'Y' ? '<span class="chip neu">Achieved locked</span>' : '<span class="chip warn">Achieved open for entry</span>';
+  const locked = isLocked(q) ? (isAdm() ? '<span class="chip warn">Signed achieved · Admin can correct (logged)</span>' : '<span class="chip neu">Achieved locked · Admin only</span>') : '<span class="chip warn">Achieved open for entry</span>';
   const reportedM = months.filter(mm => Q.projects.some(P => P.buildings.some(B => mm in B.ach))).length;
-  const why = String(m.actualsLocked).toUpperCase() === 'Y' ? '' : (!roleOk() ? `<br><b style="color:var(--red)">View only:</b> you are signed in as “${esc(user.name)}” with role “${esc(user.role)}”. Only Admin or PM roles can enter achieved cost.` : '');
+  const why = (isLocked(q) && !isAdm()) ? '' : (!roleOk() ? `<br><b style="color:var(--red)">View only:</b> you are signed in as “${esc(user.name)}” with role “${esc(user.role)}”. Only Admin or PM roles can enter achieved cost.` : '');
   let h = `<div class="qnote">${signed} ${locked} <b style="margin-left:6px">${esc(m.label)}</b>${m.note ? '<br>' + esc(m.note) : ''}${why}</div>`;
   h += kpis(t, `<div class="kc"><div class="kl">Months reported</div><div class="kv">${reportedM} / ${months.length}</div><div class="ks">${Q.projects.length} projects · ${Q.projects.reduce((s, P) => s + P.buildings.length, 0)} building lines</div></div>`);
 
@@ -278,7 +280,7 @@ function buildingTable(q, P, cols, entry) {
     pcols.forEach(mm => {
       const pl = B.plan[mm], k = [P.name, B.name, mm].join('|');
       const cur = k in edits ? edits[k].value : (mm in B.ach ? B.ach[mm] : null);
-      const canCell = entry && mm !== 'Q';
+      const canCell = entry && (mm === 'Q' ? (mm in B.ach || mm in B.plan) : (mm in B.plan && !('Q' in B.ach)));
       h += `<td class="mc">${pl !== undefined ? `<small>Plan ${inr(pl)}</small>` : ''}${canCell ? `<input data-k="${esc(k)}" data-p="${esc(P.name)}" data-b="${esc(B.name)}" data-m="${esc(mm)}" class="${k in edits ? 'dirty' : ''}" inputmode="decimal" placeholder="Achieved ₹" value="${cur === null || cur === '' ? '' : esc(Number(cur).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}))}">` : (cur !== null ? inr(cur) : '<span class="mut">—</span>')}</td>`;
     });
     h += `<td>${inr(bt.plan)}</td><td>${bt.has ? inr(bt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(pace)}">${bt.has ? pfmt(pct(bt.ach, bt.plan)) : '—'}</td></tr>`;
