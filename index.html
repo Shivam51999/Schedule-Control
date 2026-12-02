@@ -98,6 +98,13 @@ footer{margin-top:36px;text-align:center;color:var(--mut);font-size:11px;letter-
 .rvform input,.rvform select{border:1px solid var(--bd);border-radius:6px;padding:7px 9px;font:inherit;font-size:13px}
 .rvform .ro{width:120px}
 @media print{header .hright,.tabs,.btn,.rvform,.savebar,footer,.rvi a{display:none!important}.page{padding:0}.rvp{break-inside:avoid}.kgrid{grid-template-columns:repeat(5,1fr)}}
+
+.pgc input{width:78px;border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inherit;font-size:12px;text-align:right}
+select.rsn{border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inherit;font-size:12px;max-width:190px}
+.lg select{border:1px solid var(--bd);border-radius:6px;padding:4px 8px;font:inherit;font-size:12px;margin-left:4px}
+.cgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cgrid2 label{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);font-weight:600}
+.cgrid2 input{display:block;width:100%;margin-top:3px;border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;text-align:right}
 </style>
 </head>
 <body>
@@ -201,14 +208,14 @@ const canEnter = q => roleOk() && (!isLocked(q) || isAdm());   // signed quarter
 function render() {
   if (!DATA) return;
   const qs = DATA.quarters.map(q => q.quarter);
-  if (curQ !== 'FY' && curQ !== 'REVIEW' && !QMAP[curQ]) curQ = qs[qs.length - 1];
+  if (curQ !== 'FY' && curQ !== 'REVIEW' && curQ !== 'CASH' && !QMAP[curQ]) curQ = qs[qs.length - 1];
   let h = '<div class="tabs">';
   qs.forEach(q => {
     const m = QMAP[q].meta, t = qTot(q);
     h += `<button class="tab${curQ === q ? ' ac' : ''}" data-q="${esc(q)}"><b>${esc(q)}</b><span>${esc(String(m.label).replace(/^Q\d\s*·\s*/, ''))} · ${t.has ? pfmt(pct(t.ach, t.plan)) + ' achieved' : 'achieved not entered'}</span></button>`;
   });
-  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>FY 2026-27 · all signed quarters</span></button><button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>CEO Review</b><span>Insights · agenda · decisions</span></button></div>`;
-  h += curQ === 'REVIEW' ? renderReview() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
+  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>FY 2026-27 · all signed quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button><button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>CEO Review</b><span>Insights · agenda · decisions</span></button></div>`;
+  h += curQ === 'REVIEW' ? renderReview() : curQ === 'CASH' ? renderCash() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
   $('app').innerHTML = h;
   updateSave();
 }
@@ -276,14 +283,14 @@ function tname(n) { return n === 'ALL' ? 'Project total (no tower split)' : n; }
 function towerSection(q, cols) {
   const Q = QMAP[q];
   const pc = cols.filter(mm => Q.projects.some(P => P.buildings.some(B => mm in B.plan || mm in B.ach)));
-  let h = `<div style="height:22px"></div><div class="stitle">Tower-wise breakdown <span class="fnote">Every project split by tower · small grey line = plan, figure below = achieved</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th>${pc.map(mm => `<th>${esc(mlabel(mm))}</th>`).join('')}<th>Planned</th><th>Achieved</th><th>% of plan</th><th>Gap</th></tr></thead><tbody>`;
+  let h = `<div style="height:22px"></div><div class="stitle">Tower-wise breakdown <span class="fnote">Every project split by tower · small grey line = plan, figure below = achieved</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th>${pc.map(mm => `<th>${esc(mlabel(mm))}</th>`).join('')}<th>Planned</th><th>Achieved</th><th>% of plan</th><th>Gap</th><th>Reason</th></tr></thead><tbody>`;
   const cell = (B, mm) => `<td class="mc">${mm in B.plan ? `<small>${inr(B.plan[mm])}</small>` : ''}${mm in B.ach ? inr(B.ach[mm]) : '<span class="mut">—</span>'}</td>`;
   Q.projects.forEach(P => {
     const pt = pTot(P), pace = paceOf(pt);
-    h += `<tr style="background:#f0f3f9"><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-size:14px">${esc(P.name)} <span class="fnote">· ${P.buildings.length} tower line${P.buildings.length === 1 ? '' : 's'}</span></td>${pc.map(mm => { let a = 0, pl = 0, has = false; P.buildings.forEach(B => { pl += B.plan[mm] || 0; if (mm in B.ach) { a += B.ach[mm]; has = true; } }); return `<td class="mc" style="font-weight:700"><small>${inr(pl)}</small>${has ? inr(a) : '<span class="mut">—</span>'}</td>`; }).join('')}<td><b>${inr(pt.plan)}</b></td><td><b>${pt.has ? inr(pt.ach) : '—'}</b></td><td class="${cls(pace)}">${pt.has ? pfmt(pct(pt.ach, pt.plan)) : '—'}</td><td>${pt.has ? inr(Math.abs(pt.plan - pt.ach)) : '—'}</td></tr>`;
+    h += `<tr style="background:#f0f3f9"><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-size:14px">${esc(P.name)} <span class="fnote">· ${P.buildings.length} tower line${P.buildings.length === 1 ? '' : 's'}</span></td>${pc.map(mm => { let a = 0, pl = 0, has = false; P.buildings.forEach(B => { pl += B.plan[mm] || 0; if (mm in B.ach) { a += B.ach[mm]; has = true; } }); return `<td class="mc" style="font-weight:700"><small>${inr(pl)}</small>${has ? inr(a) : '<span class="mut">—</span>'}</td>`; }).join('')}<td><b>${inr(pt.plan)}</b></td><td><b>${pt.has ? inr(pt.ach) : '—'}</b></td><td class="${cls(pace)}">${pt.has ? pfmt(pct(pt.ach, pt.plan)) : '—'}</td><td>${pt.has ? inr(Math.abs(pt.plan - pt.ach)) : '—'}</td><td></td></tr>`;
     P.buildings.forEach(B => {
       const bt = bTot(B), bp = paceOf(bt);
-      h += `<tr><td style="padding-left:28px">${B.name === 'ALL' ? '<span class="mut">' + esc(tname(B.name)) + '</span>' : B.name === 'Infra' ? '<b>Infra</b> <span class="mut">(common works)</span>' : 'Tower <b>' + esc(B.name) + '</b>'}</td>${pc.map(mm => cell(B, mm)).join('')}<td>${inr(bt.plan)}</td><td>${bt.has ? inr(bt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(bp)}">${bt.has ? pfmt(pct(bt.ach, bt.plan)) : '—'}</td><td>${bt.has ? `<span class="${bt.plan - bt.ach > 0 ? 'bad' : 'good'}">${inr(Math.abs(bt.plan - bt.ach))}</span>` : '<span class="mut">—</span>'}</td></tr>`;
+      h += `<tr><td style="padding-left:28px">${B.name === 'ALL' ? '<span class="mut">' + esc(tname(B.name)) + '</span>' : B.name === 'Infra' ? '<b>Infra</b> <span class="mut">(common works)</span>' : 'Tower <b>' + esc(B.name) + '</b>'}</td>${pc.map(mm => cell(B, mm)).join('')}<td>${inr(bt.plan)}</td><td>${bt.has ? inr(bt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(bp)}">${bt.has ? pfmt(pct(bt.ach, bt.plan)) : '—'}</td><td>${bt.has ? `<span class="${bt.plan - bt.ach > 0 ? 'bad' : 'good'}">${inr(Math.abs(bt.plan - bt.ach))}</span>` : '<span class="mut">—</span>'}</td>${reasonCell(q, P.name, B.name, bt, bp)}</tr>`;
     });
   });
   return h + '</tbody></table></div>';
@@ -291,7 +298,7 @@ function towerSection(q, cols) {
 
 function buildingTable(q, P, cols, entry) {
   const pcols = cols.filter(mm => P.buildings.some(B => mm in B.plan || mm in B.ach));
-  let h = `<table><thead><tr><th>Building</th>${pcols.map(mm => `<th>${esc(mlabel(mm))}</th>`).join('')}<th>Planned</th><th>Achieved</th><th>% of plan</th></tr></thead><tbody>`;
+  let h = `<table><thead><tr><th>Building</th>${pcols.map(mm => `<th>${esc(mlabel(mm))}</th>`).join('')}<th>Planned</th><th>Achieved</th><th>% of plan</th><th>Site progress<br>actual / plan %</th></tr></thead><tbody>`;
   P.buildings.forEach(B => {
     const bt = bTot(B), pace = paceOf(bt);
     h += `<tr><td><b>${B.name === 'ALL' ? 'Project total' : esc(B.name)}</b></td>`;
@@ -301,7 +308,7 @@ function buildingTable(q, P, cols, entry) {
       const canCell = entry && (mm === 'Q' ? (mm in B.ach || mm in B.plan) : (mm in B.plan && !('Q' in B.ach)));
       h += `<td class="mc">${pl !== undefined ? `<small>Plan ${inr(pl)}</small>` : ''}${canCell ? `<input data-k="${esc(k)}" data-p="${esc(P.name)}" data-b="${esc(B.name)}" data-m="${esc(mm)}" class="${k in edits ? 'dirty' : ''}" inputmode="decimal" placeholder="Achieved ₹" value="${cur === null || cur === '' ? '' : esc(Number(cur).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}))}">` : (cur !== null ? inr(cur) : '<span class="mut">—</span>')}</td>`;
     });
-    h += `<td>${inr(bt.plan)}</td><td>${bt.has ? inr(bt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(pace)}">${bt.has ? pfmt(pct(bt.ach, bt.plan)) : '—'}</td></tr>`;
+    h += `<td>${inr(bt.plan)}</td><td>${bt.has ? inr(bt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(pace)}">${bt.has ? pfmt(pct(bt.ach, bt.plan)) : '—'}</td>${progCell(P, B)}</tr>`;
   });
   return h + '</tbody></table>';
 }
@@ -329,6 +336,7 @@ function renderFY(qs) {
   const pace = paceOf(T);
   let h = `<div class="qnote"><b>Full year to date</b> — adds up every signed quarter. Achieved for a quarter that has not been entered yet shows “—” and is not counted as zero.</div>`;
   h += kpis(T, `<div class="kc"><div class="kl">Quarters signed</div><div class="kv">${qs.length}</div><div class="ks">${qs.join(' · ')}</div></div>`);
+  h += curveBox();
   h += `<div class="stitle">Project × quarter</div><div class="box scroll"><table><thead><tr><th>Project</th>${qs.map(q => `<th>${q} plan</th><th>${q} achieved</th>`).join('')}<th>FY plan</th><th>FY achieved</th><th>% of plan</th></tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total</td>${foot}<td>${inr(T.plan)}</td><td>${T.has ? inr(T.ach) : '—'}</td><td>${T.has ? pfmt(pct(T.ach, T.plan)) : '—'}</td></tr></tfoot></table></div>`;
   h += fyTowers(qs);
   return h;
@@ -411,7 +419,9 @@ function rvAnalyse() {
   ins.push({sev:'info', t:`${top3.map(r => r.P.name).join(', ')} carry ${share.toFixed(0)}% of the ${q} plan`, x:'Slippage in these three moves the whole quarter.'});
   const od = acts.filter(a => a.due && a.due < todayStr());
   if (acts.length) ins.unshift({sev:od.length ? 'high' : 'med', t:`${acts.length} open action${acts.length === 1 ? '' : 's'} from earlier reviews${od.length ? ' · ' + od.length + ' overdue' : ''}`, x:'Listed below — close them first.'});
-  return {q, Q, t, rows, ins, acts, dueTot, proj, pace, fr};
+  const A = {q, Q, t, rows, ins, acts, dueTot, proj, pace, fr};
+  rvExtras(A);
+  return A;
 }
 function rvPoints(r, A) {
   const pts = [], pt = r.pt;
@@ -442,6 +452,7 @@ function renderReview() {
     <div class="kc"><div class="kl">Open actions</div><div class="kv ${A.acts.length ? 'warn' : 'good'}">${A.acts.length}</div><div class="ks">From earlier reviews</div></div></div>`;
   h += '<div class="stitle">What needs attention</div><div class="rvins">' + A.ins.map(i => `<div class="rvin ${i.sev}"><b>${esc(i.t)}</b><span>${esc(i.x)}</span></div>`).join('') + '</div>';
   if (A.acts.length) h += '<div style="height:18px"></div><div class="stitle">Open actions from earlier reviews</div><div class="box pad">' + A.acts.map(itemHTML).join('') + '</div>';
+  h += renderDiscipline(A) + renderReasons(A) + renderProgressFlags(A);
   h += '<div style="height:22px"></div><div class="stitle">Project review <span class="fnote">Most urgent first · notes you add are saved and shown in the next meeting</span></div>';
   A.rows.forEach((r, i) => {
     const name = r.P.name, items = (DATA.reviews || []).filter(x => x.project === name).sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 6);
@@ -475,6 +486,215 @@ $('app').addEventListener('click', e => {
   rvCall('reviewAdd', {date:todayStr(), quarter:reviewQ(), project:f.dataset.p, type:f.querySelector('.rt').value, text, owner:f.querySelector('.ro').value.trim(), due:f.querySelector('.rd').value});
 });
 $('app').addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('rvp')) rvOpen[d.dataset.n] = d.open; }, true);
+
+// ─── REASONS · ENTRY DISCIPLINE · CASH · PROGRESS CURVE · SITE PROGRESS ──
+const REASONS = ['Material shortage', 'Labour shortage', 'Drawing / approval pending', 'Contractor payment', 'Weather', 'Other'];
+const LATE_DAYS = 7;       // an entry older than this many days counts as late
+const PROG_LOW = 90;       // site progress below this % of its plan counts as behind
+const NOREASON = 'No reason recorded';
+let cashProj = 'ALL', curveProj = 'ALL';
+const canReason = () => roleOk() || isBoss();
+const rsMap = () => { const m = {}; (DATA.reasons || []).forEach(r => { m[[r.quarter, r.project, r.building].join('|')] = r; }); return m; };
+const TH = "font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase";
+
+function reasonCell(q, p, b, bt, bp) {
+  const cur = rsMap()[[q, p, b].join('|')], need = bt.has && bp !== null && bp < GOOD_PCT;
+  if (!need && !cur) return '<td class="mut">—</td>';
+  if (!canReason()) return `<td>${cur ? esc(cur.reason) : '<span class="mut">—</span>'}</td>`;
+  return `<td><select class="rsn" data-q="${esc(q)}" data-p="${esc(p)}" data-b="${esc(b)}"><option value="">${need ? 'Select reason…' : '—'}</option>${REASONS.map(x => `<option${cur && cur.reason === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td>`;
+}
+function latestProg(p, b) {
+  const l = (DATA.progress || []).filter(x => x.project === p && x.building === b).sort((a, c) => (c.asOn + c.at).localeCompare(a.asOn + a.at));
+  return l[0] ? {pl:parseFloat(l[0].planned), ac:parseFloat(l[0].actual), on:l[0].asOn} : null;
+}
+function progCell(P, B) {
+  const g = latestProg(P.name, B.name);
+  if (!roleOk()) return `<td>${g ? `${g.ac}% / ${g.pl}% <small class="mut">${esc(dlabel(g.on))}</small>` : '<span class="mut">—</span>'}</td>`;
+  return `<td class="pgc" data-p="${esc(P.name)}" data-b="${esc(B.name)}"><input class="pa" type="number" min="0" max="100" step="0.1" placeholder="Actual %" value="${g ? g.ac : ''}"> / <input class="pp" type="number" min="0" max="100" step="0.1" placeholder="Plan %" value="${g ? g.pl : ''}">${g ? `<small class="mut" style="display:block">as on ${esc(dlabel(g.on))}</small>` : ''}</td>`;
+}
+
+// 4 · entry discipline
+function parseAt(s) { const d = new Date(String(s || '').replace(' ', 'T')); return isNaN(d.getTime()) ? null : d; }
+function discipline(A) {
+  const ym = todayStr().slice(0, 7), now = new Date(), elapsed = A.Q.months.filter(m => m < ym);
+  return A.Q.projects.map(P => {
+    const rows = (DATA.achieved || []).filter(r => r.quarter === A.q && r.project === P.name);
+    let last = null, by = '';
+    rows.forEach(r => { if (r.at && (!last || r.at > last)) { last = r.at; by = r.by; } });
+    const got = new Set(rows.map(r => r.month)), missing = elapsed.filter(m => !got.has(m) && !got.has('Q'));
+    const d = last ? parseAt(last) : null, days = d ? Math.max(0, Math.floor((now - d) / 864e5)) : null;
+    const st = !rows.length ? ['bad', 'Never entered'] : missing.length ? ['bad', 'Missing ' + missing.map(mlabel).join(', ')] : days > LATE_DAYS ? ['warn', 'Late · ' + days + 'd'] : ['ok', 'Up to date'];
+    return {name:P.name, last, by, days, st};
+  });
+}
+function renderDiscipline(A) {
+  const D = discipline(A);
+  return `<div style="height:22px"></div><div class="stitle">Entry discipline <span class="fnote">Who last entered achieved cost · late if nothing for more than ${LATE_DAYS} days or a finished month is missing</span></div><div class="box scroll"><table><thead><tr><th>Project</th><th>Last entry</th><th>By</th><th>Days since</th><th>Status</th></tr></thead><tbody>${D.map(x => `<tr><td style="${TH}">${esc(x.name)}</td><td>${x.last ? esc(x.last.slice(0, 16)) : '—'}</td><td>${esc(x.by || '—')}</td><td>${x.days === null ? '—' : x.days}</td><td><span class="chip ${x.st[0]}">${esc(x.st[1])}</span></td></tr>`).join('')}</tbody></table></div>`;
+}
+
+// 1 · reasons
+function gapByReason(A) {
+  const m = rsMap(), g = {}; let tot = 0;
+  A.rows.forEach(r => r.towers.forEach(x => {
+    if (!x.bt.has || x.pace === null || x.pace >= GOOD_PCT) return;
+    const gap = Math.max(0, x.bt.rep - x.bt.ach); if (!gap) return;
+    const rs = (m[[A.q, r.P.name, x.B.name].join('|')] || {}).reason || NOREASON;
+    g[rs] = g[rs] || {amt:0, n:0}; g[rs].amt += gap; g[rs].n++; tot += gap;
+  }));
+  return {g, tot};
+}
+function renderReasons(A) {
+  const {g, tot} = gapByReason(A), keys = Object.keys(g).sort((a, b) => g[b].amt - g[a].amt);
+  let h = '<div style="height:22px"></div><div class="stitle">Why towers are behind <span class="fnote">Shortfall on reported periods, grouped by the reason picked against each tower (Q tabs → tower-wise table → Reason)</span></div><div class="box pad">';
+  if (!keys.length) return h + '<div class="mut" style="font-size:13px">No tower is behind plan on reported periods yet. Once achieved cost is entered, behind towers show here and a reason can be picked next to each one.</div></div>';
+  keys.forEach(k => { h += `<div class="qb" style="grid-template-columns:210px 1fr 200px;margin:6px 0"><span>${esc(k)}</span><div class="t"><i style="width:${g[k].amt / tot * 100}%;background:${k === NOREASON ? '#9aa6bd' : 'var(--acc)'}"></i></div><span>${cr(g[k].amt)} · ${g[k].n} tower${g[k].n === 1 ? '' : 's'}</span></div>`; });
+  return h + '</div>';
+}
+
+// 7 · cost vs site progress
+function progFlags(A) {
+  const out = []; let have = 0, all = 0;
+  A.rows.forEach(r => r.towers.forEach(x => {
+    all++; const g = latestProg(r.P.name, x.B.name); if (!g) return; have++;
+    if (!x.bt.has || x.pace === null || g.pl <= 0) return;
+    const pp = g.ac / g.pl * 100; let tag = null;
+    if (x.pace >= GOOD_PCT && pp < PROG_LOW) tag = ['bad', 'Spending ahead of site progress — overrun risk'];
+    else if (x.pace < WARN_PCT && pp < PROG_LOW) tag = ['warn', 'Slow on both cost and site progress'];
+    else if (x.pace < WARN_PCT && pp >= GOOD_PCT - 5) tag = ['neu', 'Site on track but cost is low — check unbilled work'];
+    if (tag) out.push({p:r.P.name, b:x.B.name, cost:x.pace, prog:pp, g, tag});
+  }));
+  return {out, have, all};
+}
+function renderProgressFlags(A) {
+  const F = progFlags(A);
+  let h = `<div style="height:22px"></div><div class="stitle">Cost vs site progress <span class="fnote">Site progress entered for ${F.have} of ${F.all} towers · enter it in the Q tabs → project → Site progress</span></div><div class="box scroll">`;
+  if (!F.out.length) return h + `<div class="pad mut" style="font-size:13px">${F.have ? 'No tower shows a mismatch between cost and site progress.' : 'Nothing entered yet. Enter actual and planned % complete per tower (from your Schedule Control Gantt) and mismatches will show here.'}</div></div>`;
+  return h + `<table><thead><tr><th>Project</th><th>Tower</th><th>Cost pace</th><th>Site progress</th><th>Reading</th></tr></thead><tbody>${F.out.map(o => `<tr><td style="${TH}">${esc(o.p)}</td><td>${esc(o.b === 'ALL' ? 'Project total' : o.b)}</td><td class="${cls(o.cost)}">${pfmt(o.cost)}</td><td>${o.g.ac}% of ${o.g.pl}% planned (${pfmt(o.prog)})</td><td style="text-align:left"><span class="chip ${o.tag[0]}">${esc(o.tag[1])}</span></td></tr>`).join('')}</tbody></table></div>`;
+}
+function rvExtras(A) {
+  const D = discipline(A), late = D.filter(x => x.st[0] !== 'ok');
+  if (late.length) A.ins.push({sev:'high', t:`${late.length} of ${D.length} projects have missing or late achieved entries`, x:late.slice(0, 5).map(x => x.name + ' (' + x.st[1] + ')').join(' · ') + (late.length > 5 ? ' …' : '')});
+  const {g, tot} = gapByReason(A);
+  if (tot > 0) {
+    const nr = (g[NOREASON] || {amt:0}).amt, top = Object.keys(g).filter(k => k !== NOREASON).sort((a, b) => g[b].amt - g[a].amt)[0];
+    A.ins.push({sev:nr / tot > 0.5 ? 'med' : 'info', t:top ? `Biggest recorded cause of shortfall: ${top} (${cr(g[top].amt)})` : `No reason recorded yet for the ${cr(tot)} shortfall`, x:nr > 0 ? `${cr(nr)} of the shortfall still has no reason against it.` : 'Every behind tower has a reason recorded.'});
+  }
+  const F = progFlags(A), bad = F.out.filter(o => o.tag[0] === 'bad');
+  if (bad.length) A.ins.push({sev:'high', t:`${bad.length} tower${bad.length === 1 ? '' : 's'} spending ahead of site progress`, x:bad.slice(0, 4).map(o => `${o.p} ${o.b} (cost ${o.cost.toFixed(0)}% vs progress ${o.prog.toFixed(0)}%)`).join(' · ')});
+}
+
+// 5 · progress curve (cumulative)
+function monthSeries(pf) {
+  const out = [];
+  DATA.quarters.forEach(qq => {
+    const Q = QMAP[qq.quarter], ms = Q.months, plan = ms.map(() => 0), ach = ms.map(() => null);
+    Q.projects.forEach(P => {
+      if (pf !== 'ALL' && P.name !== pf) return;
+      P.buildings.forEach(B => {
+        const mp = ms.map(m => (B.plan[m] || 0) + ('Q' in B.plan ? B.plan.Q / ms.length : 0));
+        mp.forEach((v, i) => { plan[i] += v; });
+        if ('Q' in B.ach) { const tot = mp.reduce((a, c) => a + c, 0); ms.forEach((m, i) => { ach[i] = (ach[i] || 0) + B.ach.Q * (tot > 0 ? mp[i] / tot : 1 / ms.length); }); }
+        ms.forEach((m, i) => { if (m in B.ach) ach[i] = (ach[i] || 0) + B.ach[m]; });
+      });
+    });
+    ms.forEach((m, i) => out.push({m, plan:plan[i], ach:ach[i]}));
+  });
+  return out;
+}
+function cumulate(a) {   // running total; stays empty after the last month that has data
+  let last = -1; a.forEach((v, i) => { if (v !== null) last = i; });
+  let s = 0; return a.map((v, i) => { if (i > last) return null; s += (v || 0); return s; });
+}
+function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(x => x >= f) || 10) * p; }
+function lineChart(labels, series, label) {
+  const W = 760, H = 270, L = 58, R = 18, T = 14, B = 34, n = labels.length;
+  const all = series.reduce((a, s) => a.concat(s.v.filter(x => x !== null)), []), top = niceMax(Math.max(...all, 1));
+  const step = n > 1 ? (W - L - R) / (n - 1) : W - L - R;
+  const X = i => L + i * step, Y = v => T + (H - T - B) * (1 - v / top);
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="${esc(label)}">`;
+  for (let k = 0; k <= 4; k++) { const v = top * k / 4, y = Y(v); s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e7ebf3"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#66728c">${(v / 1e7).toFixed(0)} Cr</text>`; }
+  labels.forEach((l, i) => { s += `<text x="${X(i)}" y="${H - 12}" text-anchor="middle" font-size="10" fill="#66728c">${esc(l)}</text>`; });
+  series.forEach(se => {
+    const pts = se.v.map((v, i) => v === null ? null : [X(i), Y(v)]).filter(Boolean);
+    if (pts.length > 1) s += `<polyline fill="none" stroke="${se.c}" stroke-width="2" ${se.d ? 'stroke-dasharray="5 4"' : ''} points="${pts.map(p => p.join(',')).join(' ')}"/>`;
+    pts.forEach(p => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${se.c}" stroke="#fff" stroke-width="2"/>`; });
+  });
+  labels.forEach((l, i) => { s += `<rect x="${X(i) - step / 2}" y="${T}" width="${step}" height="${H - T - B}" fill="transparent"><title>${esc(l)}\n${series.map(se => se.name + ': ' + (se.v[i] === null ? '—' : inr(se.v[i]))).join('\n')}</title></rect>`; });
+  return s + '</svg>';
+}
+function projNames() { const n = []; DATA.quarters.forEach(q => QMAP[q.quarter].projects.forEach(P => { if (n.indexOf(P.name) < 0) n.push(P.name); })); return n; }
+function projSelect(id, cur, allowAll) { return `<label>Project <select id="${id}">${allowAll ? `<option value="ALL"${cur === 'ALL' ? ' selected' : ''}>All projects</option>` : ''}${projNames().map(n => `<option${cur === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`; }
+function curveBox() {
+  const ser = monthSeries(curveProj);
+  return `<div class="stitle">Progress curve <span class="fnote">Cumulative planned vs achieved cost, April onwards</span></div><div class="box pad"><div class="lg">${projSelect('curveProj', curveProj, true)}<span><i style="background:#9aa6bd"></i>Planned</span><span><i style="background:var(--blu)"></i>Achieved</span></div>${lineChart(ser.map(x => mlabel(x.m)), [{name:'Planned', c:'#9aa6bd', v:cumulate(ser.map(x => x.plan))}, {name:'Achieved', c:'#2f6fe0', v:cumulate(ser.map(x => x.ach))}], 'Cumulative planned and achieved cost by month')}<div class="fnote">Q1 achieved was signed for the whole quarter, so it is spread over Apr–Jun in line with the monthly plan. Quarter-level plans (Lifepark) are spread evenly. Months with nothing entered are left empty, not shown as zero.</div></div><div style="height:22px"></div>`;
+}
+
+// 2 · spend vs collections
+const fyMonths = () => DATA.quarters.reduce((a, q) => a.concat(QMAP[q.quarter].months), []);
+function parseMonthLabel(s) {
+  s = String(s).trim(); if (/^\d{4}-\d{2}$/.test(s)) return s;
+  const m = /^([A-Za-z]{3})[A-Za-z]*[\s\-\/]*(\d{2,4})$/.exec(s); if (!m) return null;
+  const i = MON.findIndex(x => x.toLowerCase() === m[1].toLowerCase()); if (i < 0) return null;
+  return (m[2].length === 2 ? 2000 + +m[2] : +m[2]) + '-' + String(i + 1).padStart(2, '0');
+}
+function renderCash() {
+  const ser = monthSeries(cashProj), coll = {}, boss = isBoss();
+  (DATA.collections || []).forEach(c => { if (cashProj === 'ALL' || c.project === cashProj) coll[c.month] = (coll[c.month] || 0) + parseFloat(c.collected); });
+  let lastC = -1; ser.forEach((x, i) => { if (x.m in coll) lastC = i; });
+  let cs = 0, cc = 0; const spendC = [], collC = [], rows = [];
+  ser.forEach((x, i) => {
+    const est = x.ach === null, spend = est ? x.plan : x.ach; cs += spend; cc += (coll[x.m] || 0);
+    spendC.push(cs); collC.push(i <= lastC ? cc : null);
+    rows.push({x, est, spend, c:coll[x.m], net:i <= lastC ? cc - cs : null});
+  });
+  const pos = lastC >= 0 ? rows[lastC].net : null, ahead = rows.filter(r => r.net !== null && r.net < 0).length;
+  let h = `<div class="qnote"><b>Spend vs collections</b> — is the planned engineering spend covered by what is collected? Spend uses achieved cost where entered, otherwise the signed plan (marked “plan”). Collections are entered by CEO or Admin.</div>`;
+  const miss = lastC >= 0 ? ser.slice(0, lastC + 1).filter(x => !(x.m in coll)).map(x => mlabel(x.m)) : [];
+  if (miss.length) h += `<div class="qnote" style="border-color:var(--red)"><b style="color:var(--red)">Incomplete:</b> no collections entered for ${esc(miss.join(', '))}. Until those are filled, the cash position and “spend ahead of cash” readings are overstated.</div>`;
+  h += `<div class="kgrid"><div class="kc"><div class="kl">Collected</div><div class="kv" style="color:var(--grn)">${lastC >= 0 ? cr(cc) : '—'}</div><div class="ks">${lastC >= 0 ? 'Up to ' + mlabel(ser[lastC].m) : 'Nothing entered yet'}</div></div>
+    <div class="kc"><div class="kl">Spend to same month</div><div class="kv">${lastC >= 0 ? cr(spendC[lastC]) : '—'}</div><div class="ks">Achieved where entered, else plan</div></div>
+    <div class="kc"><div class="kl">Cash position</div><div class="kv ${pos === null ? 'mut' : pos >= 0 ? 'good' : 'bad'}">${pos === null ? '—' : cr(Math.abs(pos))}</div><div class="ks">${pos === null ? '' : pos >= 0 ? 'Collections ahead of spend' : 'Spend ahead of collections'}</div></div>
+    <div class="kc"><div class="kl">Months spend ahead of cash</div><div class="kv ${ahead ? 'bad' : 'good'}">${lastC >= 0 ? ahead : '—'}</div><div class="ks">Cumulative, to last month entered</div></div>
+    <div class="kc"><div class="kl">Planned FY spend</div><div class="kv">${cr(ser.reduce((a, x) => a + x.plan, 0))}</div><div class="ks">All signed quarters</div></div></div>`;
+  h += `<div class="stitle">Cumulative cash <span class="fnote">Collections vs spend</span></div><div class="box pad"><div class="lg">${projSelect('cashProj', cashProj, true)}<span><i style="background:var(--grn)"></i>Collections</span><span><i style="background:var(--blu)"></i>Spend</span></div>${lineChart(ser.map(x => mlabel(x.m)), [{name:'Collections', c:'#16a361', v:collC}, {name:'Spend', c:'#2f6fe0', v:spendC}], 'Cumulative collections and spend by month')}</div><div style="height:22px"></div>`;
+  h += `<div class="stitle">Month by month</div><div class="box scroll"><table><thead><tr><th>Month</th><th>Planned</th><th>Spend</th><th>Collections</th><th>Cumulative net</th><th>Reading</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(mlabel(r.x.m))}</td><td>${inr(r.x.plan)}</td><td>${inr(r.spend)} ${r.est ? '<span class="chip neu">plan</span>' : ''}</td><td>${r.c === undefined ? '<span class="mut">—</span>' : inr(r.c)}</td><td class="${r.net === null ? 'mut' : r.net >= 0 ? 'good' : 'bad'}">${r.net === null ? '—' : (r.net < 0 ? '−' : '') + inr(Math.abs(r.net))}</td><td style="text-align:left">${r.net === null ? '' : r.net < 0 ? '<span class="chip bad">Spend ahead of cash</span>' : '<span class="chip ok">Covered</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+  if (boss) {
+    const fm = fyMonths();
+    h += `<div style="height:22px"></div><div class="stitle">Enter collections <span class="fnote">Amount collected in the month, in ₹ · one project at a time</span></div><div class="box pad">`;
+    if (cashProj === 'ALL') h += '<div class="mut" style="font-size:13px">Pick one project in the selector above to enter its monthly collections.</div>';
+    else h += `<div class="cgrid2">${fm.map(m => { const v = (DATA.collections || []).find(c => c.project === cashProj && c.month === m); return `<label>${esc(mlabel(m))}<input class="cin" data-m="${m}" inputmode="decimal" placeholder="₹" value="${v ? Number(v.collected).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}) : ''}"></label>`; }).join('')}</div><button class="btn pri" id="cashSave" style="margin-top:10px">Save ${esc(cashProj)} collections</button>`;
+    h += `<div style="margin-top:16px;border-top:1px solid var(--bd);padding-top:12px"><b style="font-size:13px">Paste from Excel</b><div class="fnote">One line per entry: Project ⇥ Month (2026-10 or Oct-26) ⇥ Amount. Tab or semicolon between the three parts.</div><textarea id="cashImp" rows="4" style="width:100%;margin-top:6px;border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit;font-size:12px"></textarea><button class="btn" id="cashImpGo" style="margin-top:6px">Import</button></div></div>`;
+  }
+  return h;
+}
+
+$('app').addEventListener('change', e => {
+  const s = e.target.closest('select.rsn');
+  if (s) { rvCall('setReason', {quarter:s.dataset.q, entries:[{project:s.dataset.p, building:s.dataset.b, reason:s.value}]}); return; }
+  const g = e.target.closest('.pgc input');
+  if (g) { const td = g.closest('.pgc'), a = td.querySelector('.pa').value, p = td.querySelector('.pp').value; if (a === '' || p === '') return; rvCall('addProgress', {entries:[{project:td.dataset.p, building:td.dataset.b, planned:+p, actual:+a, asOn:todayStr()}]}); return; }
+  if (e.target.id === 'cashProj') { cashProj = e.target.value; render(); return; }
+  if (e.target.id === 'curveProj') { curveProj = e.target.value; render(); }
+});
+$('app').addEventListener('click', e => {
+  if (e.target.id === 'cashSave') {
+    const entries = [];
+    document.querySelectorAll('.cin').forEach(i => { const v = parseAmt(i.value), had = (DATA.collections || []).some(c => c.project === cashProj && c.month === i.dataset.m); if (Number.isNaN(v)) return; if (v !== '' || had) entries.push({project:cashProj, month:i.dataset.m, value:v}); });
+    if (!entries.length) { toast('Nothing to save'); return; }
+    rvCall('setCollections', {entries});
+  }
+  if (e.target.id === 'cashImpGo') {
+    const names = projNames(), entries = []; let bad = null;
+    $('cashImp').value.split('\n').forEach((ln, i) => {
+      if (!ln.trim() || bad) return;
+      const p = ln.split(/\t|;/).map(x => x.trim()), proj = names.find(n => n.toLowerCase() === (p[0] || '').toLowerCase()), m = parseMonthLabel(p[1] || ''), v = parseAmt(p[2] || '');
+      if (!proj || !m || v === '' || Number.isNaN(v)) bad = 'Line ' + (i + 1) + ' is not Project ⇥ Month ⇥ Amount (or the project name is not recognised)'; else entries.push({project:proj, month:m, value:v});
+    });
+    if (bad) { toast(bad); return; }
+    if (!entries.length) { toast('Paste at least one line'); return; }
+    rvCall('setCollections', {entries});
+  }
+});
 
 // ─── ENTRY ───────────────────────────────────────────────────────
 function parseAmt(s) {
