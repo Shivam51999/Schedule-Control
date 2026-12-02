@@ -3,1319 +3,379 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Marvel D Wing — Schedule Control System</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<title>Engineering Targets — Signed-off Cost Plan vs Achievement</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{
-  --navy:#1B3A6B; --navy-dark:#122a4f; --orange:#C4571A; --orange2:#D4621A;
-  --blue:#2E5FA3; --lblue:#E8F0FA; --amber:#E8A33D; --green:#2F8F5B; --red:#C43A3A;
-  --grey:#6B7280; --line:#DDE4EE; --bg:#F5F7FB; --card:#FFFFFF;
-}
-*{box-sizing:border-box;}
-body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#1D2733;-webkit-font-smoothing:antialiased;}
-.hidden{display:none !important;}
-
-/* ---------- LOGIN ---------- */
-#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,var(--navy) 0%,var(--navy-dark) 70%);padding:20px;}
-.login-card{background:#fff;border-radius:14px;padding:26px 22px;width:100%;max-width:400px;box-shadow:0 18px 50px rgba(0,0,0,.35);}
-.login-card .eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--orange);font-weight:700;}
-.login-card h1{margin:4px 0 2px;font-size:20px;color:var(--navy-dark);}
-.login-card .sub{font-size:12px;color:var(--grey);margin-bottom:16px;}
-.user-btn{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;margin-bottom:8px;cursor:pointer;text-align:left;}
-.user-btn:active{background:var(--lblue);}
-.user-btn .avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;flex:0 0 34px;}
-.user-btn .uname{font-size:13.5px;font-weight:700;color:#22304a;}
-.user-btn .urole{font-size:10.5px;color:var(--grey);text-transform:uppercase;letter-spacing:.5px;}
-.pin-box{margin-top:14px;}
-.pin-box label{font-size:10.5px;text-transform:uppercase;color:var(--grey);font-weight:700;display:block;margin-bottom:5px;}
-.pin-box input{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;font-size:16px;letter-spacing:4px;text-align:center;}
-.login-go{width:100%;margin-top:10px;background:var(--navy);color:#fff;border:none;padding:12px;border-radius:8px;font-size:14px;font-weight:800;cursor:pointer;}
-.login-err{color:var(--red);font-size:12px;margin-top:8px;text-align:center;min-height:15px;}
-.back-link{font-size:12px;color:var(--blue);cursor:pointer;margin-top:10px;display:inline-block;}
-
-/* ---------- APP CHROME ---------- */
-.topbar{background:linear-gradient(135deg,var(--navy) 0%,var(--navy-dark) 100%);color:#fff;padding:16px 16px 12px;position:sticky;top:0;z-index:40;box-shadow:0 2px 10px rgba(0,0,0,.15);}
-.topbar .eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--amber);font-weight:700;}
-.topbar h1{margin:2px 0;font-size:18px;font-weight:800;}
-.topbar .sub{font-size:11.5px;color:#C7D3E8;}
-.role-chip{float:right;background:var(--orange);color:#fff;font-size:10px;font-weight:800;text-transform:uppercase;padding:4px 9px;border-radius:20px;letter-spacing:.5px;cursor:pointer;}
-.proj-select{margin:7px 0 2px;max-width:100%;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:7px 9px;font-size:12.5px;font-weight:700;font-family:Arial;}
-.proj-select option{color:#1D2733;}
-.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:12px;-ms-overflow-style:none;scrollbar-width:none;}
-.tabs::-webkit-scrollbar{display:none;}
-.tab-btn{flex:0 0 auto;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#E7ECF6;padding:7px 12px;border-radius:8px 8px 0 0;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;}
-.tab-btn.active{background:var(--bg);color:var(--navy-dark);border-bottom-color:var(--bg);}
-.wrap{max-width:1200px;margin:0 auto;padding:14px 12px 60px;}
-
-.kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;}
-@media(min-width:760px){.kpi-grid{grid-template-columns:repeat(4,1fr);}}
-.kpi{background:var(--card);border-radius:10px;padding:12px;border:1px solid var(--line);border-left:4px solid var(--orange);}
-.kpi .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--grey);font-weight:700;}
-.kpi .val{font-size:21px;font-weight:800;color:var(--navy-dark);margin-top:3px;}
-.kpi .sub{font-size:11px;color:var(--grey);margin-top:2px;}
-.kpi.behind{border-left-color:var(--red);}
-.kpi.ahead{border-left-color:var(--green);}
-.kpi.neutral{border-left-color:var(--blue);}
-
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
-.card h2{font-size:14px;margin:0 0 10px;color:var(--navy-dark);font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.card h2 .tag{font-size:10px;background:var(--lblue);color:var(--blue);padding:2px 7px;border-radius:20px;font-weight:700;}
-.note{font-size:11px;color:var(--grey);line-height:1.5;}
-.chart-box{position:relative;height:230px;}
-canvas{max-width:100%;}
-
-.progress-track{background:#EDF1F8;border-radius:20px;height:20px;position:relative;overflow:hidden;border:1px solid var(--line);}
-.progress-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--navy));border-radius:20px 0 0 20px;transition:width .4s;}
-.progress-fill.orange{background:linear-gradient(90deg,var(--orange2),var(--orange));}
-.progress-track .ptxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--navy-dark);}
-
-.badge{font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:20px;white-space:nowrap;}
-.badge.pending{background:#EEF0F4;color:var(--grey);}
-.badge.completed{background:#E6F4EC;color:var(--green);}
-.badge.not-done{background:#FBEAEA;color:var(--red);}
-.badge.overdue{background:#FBEAEA;color:var(--red);}
-.badge.revised{background:#FEF3E4;color:var(--orange);}
-
-.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:#fff;}
-.item.overdue{border-left:4px solid var(--red);background:#FFF8F8;}
-.item.flagged{border-left:4px solid var(--amber);background:#FFFCF4;}
-.item .tname{font-size:12.5px;font-weight:700;color:#22304a;}
-.item .tmeta{font-size:10.5px;color:var(--grey);margin-top:2px;line-height:1.5;}
-.btn{border:1px solid var(--line);background:#fff;padding:7px 11px;border-radius:7px;font-size:11.5px;font-weight:700;color:var(--navy);cursor:pointer;white-space:nowrap;}
-.btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);}
-.btn.good{background:var(--green);color:#fff;border-color:var(--green);}
-.btn.bad{background:#fff;color:var(--red);border-color:var(--red);}
-.btn.warn{background:var(--orange);color:#fff;border-color:var(--orange);}
-.btn:disabled{opacity:.4;cursor:default;}
-.btn-row{display:flex;gap:6px;flex-wrap:wrap;}
-
-.search-input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:Arial;}
-.field label{display:block;font-size:10px;text-transform:uppercase;color:var(--grey);font-weight:700;margin-bottom:3px;}
-.field input,.field select,.field textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:12.5px;font-family:Arial;background:#fff;}
-.frow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
-.frow .field{flex:1 1 130px;}
-
-/* ---------- GANTT ---------- */
-.gantt-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff;}
-.gantt-inner{min-width:900px;}
-.g-head{display:flex;border-bottom:2px solid var(--navy);position:sticky;top:0;background:#fff;z-index:5;}
-.g-label-col{flex:0 0 210px;padding:8px;font-size:10.5px;font-weight:800;text-transform:uppercase;color:var(--grey);border-right:1px solid var(--line);background:#F8FAFD;}
-.g-time{flex:1;display:flex;position:relative;}
-.g-q{border-right:1px solid var(--line);font-size:10px;font-weight:800;color:var(--navy-dark);padding:8px 4px;text-align:center;background:#F8FAFD;white-space:nowrap;overflow:hidden;}
-.g-row{display:flex;border-bottom:1px solid var(--line);}
-.g-row.phase-row{background:#F2F6FC;cursor:pointer;}
-.g-row .g-name{flex:0 0 210px;padding:7px 8px;font-size:11.5px;border-right:1px solid var(--line);display:flex;align-items:center;gap:6px;}
-.g-row.phase-row .g-name{font-weight:800;color:var(--navy-dark);}
-.g-row.leaf-row .g-name{padding-left:22px;color:#3A4A63;}
-.g-name .vtag{font-size:9px;font-weight:800;padding:1px 5px;border-radius:10px;margin-left:auto;}
-.vtag.late{background:#FBEAEA;color:var(--red);}
-.vtag.early{background:#E6F4EC;color:var(--green);}
-.g-track{flex:1;position:relative;min-height:30px;}
-.g-bar{position:absolute;height:12px;top:9px;border-radius:6px;}
-.g-bar.base{height:5px;top:19px;background:#C6CEDB;border-radius:3px;}
-.g-bar.cur-pending{background:linear-gradient(90deg,var(--blue),#4a7cc4);}
-.g-bar.cur-completed{background:var(--green);}
-.g-bar.cur-not-done{background:var(--red);}
-.g-bar.cur-overdue{background:repeating-linear-gradient(45deg,var(--red),var(--red) 5px,#d96b6b 5px,#d96b6b 10px);}
-.g-bar.cur-milestone{width:10px !important;height:10px;transform:rotate(45deg);top:10px;background:var(--amber);border-radius:2px;}
-.g-today{position:absolute;top:0;bottom:0;width:2px;background:var(--orange);z-index:3;}
-.g-grid{position:absolute;top:0;bottom:0;border-left:1px dashed #E4E9F2;}
-.gantt-legend{display:flex;gap:14px;flex-wrap:wrap;margin:10px 2px;font-size:11px;color:var(--grey);}
-.gantt-legend .dot{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px;}
-
-.log-entry{border-bottom:1px dashed var(--line);padding:9px 0;font-size:12px;}
-.log-entry .lhead{font-weight:700;color:var(--navy-dark);font-size:12px;}
-.log-entry .ldate{color:var(--grey);font-size:10.5px;margin-top:1px;}
-.shiftpill{font-size:10px;font-weight:800;padding:2px 7px;border-radius:12px;margin-left:6px;}
-.shiftpill.plus{background:#FBEAEA;color:var(--red);}
-.shiftpill.minus{background:#E6F4EC;color:var(--green);}
-
-.reason-bar-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
-.reason-bar-row .rlabel{width:110px;font-size:11.5px;font-weight:700;color:#22304a;flex:0 0 110px;}
-.reason-bar-track{flex:1;background:#EDF1F8;border-radius:6px;height:14px;overflow:hidden;}
-.reason-bar-fill{height:100%;border-radius:6px;}
-.reason-bar-row .rval{width:44px;text-align:right;font-size:11px;color:var(--grey);flex:0 0 44px;}
-.reason-pick{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
-.reason-pick select{padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px;font-family:Arial;background:#fff;}
-.insight{border-left:3px solid var(--orange);background:var(--lblue);padding:10px 12px;border-radius:0 8px 8px 0;margin-bottom:9px;font-size:12px;color:#3A4A63;line-height:1.55;}
-.insight b{color:var(--navy-dark);}
-.section-note{background:#FFF9EF;border:1px solid #F2DFC0;border-radius:8px;padding:9px 11px;font-size:11.5px;color:#7A5A22;margin-bottom:12px;line-height:1.5;}
-.csv-overlay{position:fixed;inset:0;background:rgba(18,42,79,.55);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;}
-.csv-box{background:#fff;border-radius:12px;padding:16px;max-width:640px;width:100%;max-height:85vh;display:flex;flex-direction:column;gap:10px;}
-.csv-box h3{margin:0;font-size:14px;color:var(--navy-dark);}
-.csv-box textarea{flex:1;min-height:220px;width:100%;font-family:monospace;font-size:11px;border:1px solid var(--line);border-radius:8px;padding:8px;white-space:pre;overflow:auto;}
-.paste-link{font-size:12px;color:var(--blue);cursor:pointer;font-weight:700;}
-.paste-area{width:100%;min-height:120px;font-family:monospace;font-size:11px;border:1px solid var(--line);border-radius:8px;padding:8px;white-space:pre;overflow:auto;}
-.foot{text-align:center;font-size:10.5px;color:var(--grey);padding:16px 0 4px;}
-table.vt{width:100%;border-collapse:collapse;font-size:11.5px;}
-table.vt th{text-align:left;font-size:10px;text-transform:uppercase;color:var(--grey);border-bottom:2px solid var(--line);padding:6px 4px;}
-table.vt td{border-bottom:1px solid var(--line);padding:7px 4px;color:#22304a;}
-table.vt td.num{text-align:right;font-weight:700;}
+:root{--bg:#fff;--s2:#f5f7fb;--bd:#e3e8f0;--acc:#c97a0a;--acc2:#a35f00;--grn:#16a361;--red:#dc2f4f;--blu:#2f6fe0;--txt:#1c2433;--mut:#66728c;--plan:#c3cbdb;--ach:#2f6fe0}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
+.page{max-width:1400px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:20px;border-bottom:1px solid var(--bd);margin-bottom:22px;flex-wrap:wrap;gap:12px}
+h1{font-family:'Barlow Condensed',sans-serif;font-size:38px;font-weight:900;letter-spacing:2px;text-transform:uppercase;background:linear-gradient(120deg,var(--acc),var(--acc2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hsub{color:var(--mut);font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-top:3px}
+.hright{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:inline-block;padding:3px 11px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.5px}
+.chip.user{background:var(--s2);border:1px solid var(--bd);color:var(--txt)}
+.chip.ok{background:rgba(22,163,97,.14);color:var(--grn)}.chip.warn{background:rgba(201,122,10,.15);color:var(--acc)}.chip.bad{background:rgba(220,47,79,.13);color:var(--red)}.chip.neu{background:rgba(102,114,140,.14);color:var(--mut)}
+.btn{background:rgba(201,122,10,.1);border:1px solid rgba(201,122,10,.35);color:var(--acc);border-radius:8px;padding:7px 16px;font-size:12px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;font-family:'Barlow',sans-serif}
+.btn:hover{background:rgba(201,122,10,.2)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}.btn.pri:hover{background:var(--acc2)}
+.btn.ghost{background:#fff;border-color:var(--bd);color:var(--mut)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px 18px;cursor:pointer;font-family:'Barlow',sans-serif;text-align:left;min-width:150px}
+.tab b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:20px;letter-spacing:1px;color:var(--txt)}
+.tab span{font-size:11px;color:var(--mut)}
+.tab.ac{border-color:var(--acc);box-shadow:0 0 0 2px rgba(201,122,10,.15)}.tab.ac b{color:var(--acc)}
+.qnote{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--mut);line-height:1.55;margin-bottom:20px}
+.qnote b{color:var(--txt)}
+.kgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:22px}
+@media(max-width:1000px){.kgrid{grid-template-columns:repeat(2,1fr)}}
+.kc{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:16px 16px 14px;box-shadow:0 1px 3px rgba(20,28,45,.06)}
+.kl{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut);font-weight:600}
+.kv{font-family:'Barlow Condensed',sans-serif;font-size:36px;font-weight:900;line-height:1.1;margin-top:6px}
+.ks{font-size:11px;color:var(--mut);margin-top:5px;line-height:1.4}
+.stitle{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--acc);display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.stitle::before{content:'';width:3px;height:16px;background:var(--acc);border-radius:2px}
+.fnote{font-size:11px;color:var(--mut);font-weight:400;letter-spacing:0;text-transform:none}
+.tc{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-bottom:22px}
+@media(max-width:900px){.tc{grid-template-columns:1fr}}
+.box{background:#fff;border:1px solid var(--bd);border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(20,28,45,.06)}
+.pad{padding:16px 18px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--s2);padding:9px 12px;text-align:right;font-family:'Barlow Condensed',sans-serif;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);font-weight:600;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);border-bottom:0}
+.pj{cursor:pointer}.pj:hover{background:rgba(201,122,10,.05)}
+.pj td:first-child{font-weight:700;font-family:'Barlow Condensed',sans-serif;font-size:15px;letter-spacing:1px;color:var(--acc2);text-transform:uppercase}
+.car{display:inline-block;width:14px;color:var(--mut);transition:transform .15s}.open .car{transform:rotate(90deg)}
+.bar{position:relative;height:9px;background:#e7ebf3;border-radius:3px;min-width:120px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--ach)}
+.bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--txt);opacity:.55}
+.mut{color:var(--mut)}.good{color:var(--grn);font-weight:700}.warn{color:var(--acc);font-weight:700}.bad{color:var(--red);font-weight:700}
+.sub td{background:#fbfcfe;font-size:12px;padding:0}
+.sub table{font-size:12px}.sub th{background:#f0f3f9}
+.sub td,.sub th{padding:8px 10px}
+.mc small{display:block;color:var(--mut);font-size:10px}
+.mc input{width:130px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 7px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}
+.mc input:focus{outline:none;border-color:var(--acc)}.mc input.dirty{border-color:var(--acc);background:#fff8ec}
+.savebar{position:sticky;bottom:0;display:none;gap:12px;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--acc);border-radius:12px;padding:12px 18px;margin:16px 0;box-shadow:0 6px 24px rgba(20,28,45,.15)}
+.savebar.show{display:flex}
+.lg{display:flex;gap:16px;font-size:11px;color:var(--mut);margin:0 0 10px;flex-wrap:wrap;align-items:center}
+.lg i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.qb{display:grid;grid-template-columns:70px 1fr 120px;gap:8px 12px;align-items:center;font-size:12px}
+.qb .t{height:12px;background:#e7ebf3;border-radius:3px;position:relative;margin:2px 0}
+.qb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.login{position:fixed;inset:0;background:rgba(20,28,45,.55);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.login.show{display:flex}
+.lp{background:#fff;border-radius:16px;padding:26px 26px 22px;width:100%;max-width:340px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.lp h2{font-family:'Barlow Condensed',sans-serif;font-size:24px;letter-spacing:1px;text-transform:uppercase;color:var(--acc2);margin-bottom:4px}
+.lp p{font-size:12px;color:var(--mut);margin-bottom:14px}
+.lp label{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);margin:10px 0 4px;font-weight:600}
+.lp input{width:100%;border:1px solid var(--bd);border-radius:8px;padding:9px 11px;font:inherit;font-size:15px}
+.lp input:focus{outline:none;border-color:var(--acc)}
+.lp .err{color:var(--red);font-size:12px;min-height:18px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--txt);color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;z-index:60;display:none}
+.msg{padding:36px 20px;text-align:center;color:var(--mut);font-size:14px}.msg.err{color:var(--red)}
+footer{margin-top:36px;text-align:center;color:var(--mut);font-size:11px;letter-spacing:1px;border-top:1px solid var(--bd);padding-top:18px}
 </style>
 </head>
 <body>
-
-<!-- ================= LOGIN ================= -->
-<div id="loginScreen">
-  <div class="login-card">
-    <div class="eyebrow">Mangalam Landmarks · Nexus Buildcorp</div>
-    <h1>Project Schedule Control</h1>
-    <div class="sub">Select your account to continue</div>
-    <div class="note" id="modeNote" style="margin-bottom:12px"></div>
-    <div id="loginUsers"></div>
-    <div class="pin-box hidden" id="pinBox">
-      <label id="pinLabel">Enter PIN</label>
-      <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••">
-      <button class="login-go" id="pinGo">Sign in</button>
-      <div class="login-err" id="loginErr"></div>
-      <span class="back-link" id="pinBack">← choose another user</span>
-    </div>
+<div class="page">
+<header>
+  <div>
+    <h1>Engineering Targets</h1>
+    <div class="hsub">FY 2026-27 · Signed-off cost plan vs achievement · All projects</div>
   </div>
+  <div class="hright">
+    <span class="chip neu" id="refAt">Not loaded</span>
+    <span class="chip user" id="userChip" style="display:none"></span>
+    <button class="btn" id="refBtn" style="display:none">↻ Refresh</button>
+    <button class="btn ghost" id="outBtn" style="display:none">Sign out</button>
+  </div>
+</header>
+
+<div id="app"><div class="msg">Sign in to view the signed-off targets.</div></div>
+<div class="savebar" id="savebar"><span id="saveTxt"></span><span><button class="btn ghost" id="discBtn">Discard</button> <button class="btn pri" id="saveBtn">Save achieved cost</button></span></div>
+
+<footer>MANGALAM · ENGINEERING TARGETS · Plan figures are the signed copies (08-10-2026) and cannot be edited here</footer>
 </div>
 
-<!-- ================= APP ================= -->
-<div id="app" class="hidden">
-  <div class="topbar">
-    <span class="role-chip" id="roleChip" title="Tap to sign out">—</span>
-    <div class="eyebrow">Mangalam Landmarks · Nexus Buildcorp</div>
-    <h1>Schedule Control</h1>
-    <div style="display:flex;gap:6px;align-items:center;">
-      <select id="projSelect" class="proj-select" style="flex:1;min-width:0;"></select>
-      <button id="btnRefresh" title="Reload from database" style="background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer;flex:0 0 auto;">&#8635;</button>
-    </div>
-    <div class="sub" id="headerSub">—</div>
-    <div class="tabs" id="tabBar"></div>
-  </div>
-
-  <div class="wrap">
-
-    <!-- CEO / shared DASHBOARD -->
-    <div class="tabpage hidden" id="tab-dashboard">
-      <div class="kpi-grid">
-        <div class="kpi neutral"><div class="lbl">Physical Progress</div><div class="val" id="kPhys">0%</div><div class="sub">completed work ÷ total</div></div>
-        <div class="kpi"><div class="lbl">Baseline Plan (today)</div><div class="val" id="kBase">0%</div><div class="sub" id="kBaseSub">original plan</div></div>
-        <div class="kpi" id="kVarBox"><div class="lbl">Schedule Variance</div><div class="val" id="kVar">—</div><div class="sub">vs original baseline</div></div>
-        <div class="kpi" id="kFinBox"><div class="lbl">Projected Finish</div><div class="val" id="kFin">—</div><div class="sub" id="kFinSub">baseline 18-Feb-27</div></div>
-        <div class="kpi neutral"><div class="lbl">Total Revisions</div><div class="val" id="kRev">0</div><div class="sub" id="kRevSub">schedule changes logged</div></div>
-        <div class="kpi behind"><div class="lbl">Overdue Activities</div><div class="val" id="kOver">0</div><div class="sub">past revised finish, not complete</div></div>
-        <div class="kpi behind"><div class="lbl">PM Flagged "Not Done"</div><div class="val" id="kFlag">0</div><div class="sub">need management action</div></div>
-        <div class="kpi neutral"><div class="lbl">Milestones at Risk</div><div class="val" id="kMile">0</div><div class="sub">payment stage moved beyond baseline</div></div>
-      </div>
-
-      <div class="card">
-        <h2>Overall Completion <span class="tag" id="taskCountTag">0 activities</span></h2>
-        <div class="progress-track"><div class="progress-fill" id="mainFill" style="width:0%"></div><div class="ptxt" id="mainTxt">0%</div></div>
-      </div>
-
-      <div class="card">
-        <h2>S-Curve — Baseline vs Revised Plan vs Actual</h2>
-        <div class="chart-box"><canvas id="scurve"></canvas></div>
-        <p class="note">Grey = original baseline. Blue = current revised plan (after all revisions). Orange = actual, from PM completion confirmations. The gap between blue and orange is today's real slippage; the gap between grey and blue is how much the plan itself has been re-baselined.</p>
-      </div>
-
-      <div class="card"><h2>Intelligence</h2><div id="insightsBox"></div></div>
-
-      <div class="card">
-        <h2>Delay Root Causes <span class="tag">from PM "Not done" flags</span></h2>
-        <div id="reasonBars"></div>
-      </div>
-
-      <div class="card">
-        <h2>Top Slippage — Variance from Baseline <span class="tag">days</span></h2>
-        <table class="vt"><thead><tr><th>Activity</th><th style="text-align:right">Rev.</th><th style="text-align:right">Var (d)</th></tr></thead><tbody id="varTable"></tbody></table>
-      </div>
-
-      <div class="card"><h2>Payment Milestones</h2><div id="mileList"></div></div>
-    </div>
-
-    <!-- GANTT -->
-    <div class="tabpage hidden" id="tab-gantt">
-      <div class="card">
-        <h2>Planned Bar Chart — Quarter View <span class="tag" id="ganttTag"></span></h2>
-        <div class="gantt-legend">
-          <span><span class="dot" style="background:#C6CEDB"></span>Baseline</span>
-          <span><span class="dot" style="background:var(--blue)"></span>Current plan</span>
-          <span><span class="dot" style="background:var(--green)"></span>Completed</span>
-          <span><span class="dot" style="background:var(--red)"></span>Overdue / Not done</span>
-          <span><span class="dot" style="background:var(--amber)"></span>Milestone</span>
-          <span><span class="dot" style="background:var(--orange)"></span>Today line</span>
-        </div>
-        <div class="btn-row" style="margin-bottom:10px">
-          <button class="btn" id="gExpand">Expand all</button>
-          <button class="btn" id="gCollapse">Collapse all</button>
-        </div>
-        <div class="gantt-scroll"><div class="gantt-inner" id="ganttInner"></div></div>
-        <p class="note" style="margin-top:8px">Tap a phase to expand its activities. Thin grey bar under each activity is the original baseline position — the offset between the two bars is the accumulated revision.</p>
-      </div>
-    </div>
-
-    <!-- ADMIN: REVISE -->
-    <div class="tabpage hidden" id="tab-revise">
-      <div class="section-note"><b>Cascade rule:</b> when you revise an activity's finish date, every later activity that is not yet completed shifts automatically by the same number of days. Each revision is numbered and logged with its ripple count.</div>
-      <div class="card">
-        <h2>Find Activity to Revise</h2>
-        <input type="text" class="search-input" id="revSearch" placeholder="Type activity name, e.g. AAC Blockwork 8th">
-        <div id="revResults" style="margin-top:10px"></div>
-      </div>
-      <div class="card hidden" id="revFormCard">
-        <h2 id="revFormTitle">—</h2>
-        <div class="note" id="revFormMeta" style="margin-bottom:10px"></div>
-        <div class="frow">
-          <div class="field"><label>New start</label><input type="date" id="revNewStart"></div>
-          <div class="field"><label>New finish</label><input type="date" id="revNewFinish"></div>
-        </div>
-        <div class="frow"><div class="field" style="flex:1 1 100%"><label>Reason / note</label><input type="text" id="revNote" placeholder="e.g. labour shortage, monsoon"></div></div>
-        <div class="note" id="revPreview" style="margin-bottom:10px"></div>
-        <div class="btn-row">
-          <button class="btn warn" id="revApply">Apply revision & cascade</button>
-          <button class="btn" id="revCancel">Cancel</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- PM: MY TASKS -->
-    <div class="tabpage hidden" id="tab-mytasks">
-      <div class="section-note">Confirm each activity as <b>Completed</b> or <b>Not done</b>. Date changes are handled by Admin — flagging "Not done" alerts management to revise the schedule.</div>
-      <div class="card"><h2>Overdue <span class="tag" id="pmOverTag">0</span></h2><div id="pmOverdue"></div></div>
-      <div class="card"><h2>Running / Starting This Week</h2><div id="pmWeek"></div></div>
-      <div class="card"><h2>Find Any Activity</h2>
-        <input type="text" class="search-input" id="pmSearch" placeholder="Search all activities...">
-        <div id="pmResults" style="margin-top:10px"></div>
-      </div>
-    </div>
-
-    <!-- REVISION LOG -->
-    <div class="tabpage hidden" id="tab-revisions">
-      <div class="kpi-grid">
-        <div class="kpi neutral"><div class="lbl">Total Revisions</div><div class="val" id="rlCount">0</div><div class="sub">direct date changes</div></div>
-        <div class="kpi"><div class="lbl">Net Days Added</div><div class="val" id="rlDays">0</div><div class="sub">sum of all shifts</div></div>
-      </div>
-      <div class="card"><h2>Revision History</h2><div id="revLog"></div></div>
-    </div>
-
-    <!-- ADMIN: DATA -->
-    <div class="tabpage hidden" id="tab-data">
-      <div class="section-note" id="storageNote"></div>
-      <div class="card">
-        <h2>Export</h2>
-        <p class="note" style="margin-bottom:10px">Full schedule with baseline vs revised dates, revision counts, variance in days and PM status — opens directly in Excel / Google Sheets.</p>
-        <div class="btn-row">
-          <button class="btn primary" id="expSchedule">Export schedule (CSV)</button>
-          <button class="btn" id="expRevisions">Export revision log (CSV)</button>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Import Revised Dates</h2>
-        <p class="note" style="margin-bottom:10px">Step 1 — download the template (pre-filled with current dates). Step 2 — fill <b>NewStart / NewFinish</b> (YYYY-MM-DD) only on rows you want to change. Step 3 — upload it back. Each changed row is logged as a revision. Cascade is <b>not</b> applied on import — your file is taken as the full revised plan.</p>
-        <div class="btn-row" style="margin-bottom:10px">
-          <button class="btn" id="expTemplate">Download import template</button>
-          <label class="btn warn" style="display:inline-block">Import filled template<input type="file" id="impFile" accept=".csv" style="display:none"></label>
-        </div>
-        <div style="margin-bottom:8px"><span class="paste-link" id="impPasteToggle">Downloads blocked? Paste the filled template text instead &#9662;</span></div>
-        <div id="impPasteWrap" class="hidden" style="margin-bottom:10px">
-          <textarea id="impPasteArea" class="paste-area" placeholder="TaskID,Activity,CurrentStart,CurrentFinish,NewStart,NewFinish&#10;T0141,AAC Blockwork 8th Floor,2026-03-01,2026-03-12,2026-03-10,2026-03-21"></textarea>
-          <button class="btn warn" style="margin-top:6px" id="impPasteApply">Apply pasted revisions</button>
-        </div>
-        <div class="note" id="impResult"></div>
-      </div>
-      <div class="card">
-        <h2>Danger Zone</h2>
-        <div class="btn-row"><button class="btn bad" id="resetSchedule">Reset all revisions to baseline</button></div>
-      </div>
-    </div>
-
-    <!-- ADMIN: PROJECTS -->
-    <div class="tabpage hidden" id="tab-projects">
-      <div class="card">
-        <h2>Create Project</h2>
-        <p class="note" style="margin-bottom:10px">A project is the site (e.g. Mangalam Destination). Towers/wings live inside it, and a PM assigned to the project sees all of its towers.</p>
-        <div class="frow"><div class="field"><label>Project name</label><input type="text" id="cpName" placeholder="e.g. Mangalam Destination"></div></div>
-        <button class="btn primary" id="cpAdd">Create project</button>
-        <div class="note" id="cpMsg" style="margin-top:8px"></div>
-      </div>
-      <div class="card">
-        <h2>Add Tower to Project</h2>
-        <p class="note" style="margin-bottom:10px">Step 1 — download the schedule template. Step 2 — fill it from the tower's MSP/Excel programme: <b>Level</b> (1 = main phase, 2 = sub-group, 3 = activity...), <b>Activity</b>, <b>Milestone</b> (Y only for zero-duration payment/structural checkpoints), <b>Start</b> and <b>Finish</b> as YYYY-MM-DD. Step 3 — pick the project, name the tower, upload.</p>
-        <div class="frow">
-          <div class="field"><label>Project</label><select id="ntProject"></select></div>
-          <div class="field"><label>Tower name</label><input type="text" id="ntName" placeholder="e.g. Marvel C Wing"></div>
-        </div>
-        <div class="btn-row" style="margin-bottom:10px">
-          <button class="btn" id="npTemplate">Download tower template</button>
-          <label class="btn primary" style="display:inline-block">Upload schedule & create<input type="file" id="npFile" accept=".csv" style="display:none"></label>
-          <button class="btn" id="seedMarvel">Load Marvel D Wing baseline</button>
-        </div>
-        <div style="margin-bottom:8px"><span class="paste-link" id="ntPasteToggle">Downloads blocked? Paste the filled template text instead &#9662;</span></div>
-        <div id="ntPasteWrap" class="hidden" style="margin-bottom:10px">
-          <textarea id="ntPasteArea" class="paste-area" placeholder="Level,Activity,Milestone,Start,Finish&#10;1,Excavation,,2026-09-01,2026-09-30&#10;1,RCC Substructure,,2026-10-01,2026-12-15&#10;2,PCC Below Raft,,2026-10-01,2026-10-04"></textarea>
-          <button class="btn primary" style="margin-top:6px" id="ntPasteCreate">Create tower from pasted text</button>
-        </div>
-        <div class="note" id="npMsg"></div>
-      </div>
-      <div class="card"><h2>Portfolio</h2><div id="projList"></div></div>
-    </div>
-
-    <!-- ADMIN: USERS -->
-    <div class="tabpage hidden" id="tab-users">
-      <div class="card">
-        <h2>Create User</h2>
-        <div class="frow">
-          <div class="field"><label>Name</label><input type="text" id="nuName" placeholder="e.g. Rahul (PM Marvel D)"></div>
-          <div class="field"><label>PIN (4-6 digits)</label><input type="text" id="nuPin" inputmode="numeric" maxlength="6"></div>
-          <div class="field"><label>Role</label><select id="nuRole"><option value="pm">Project Manager</option><option value="ceo">CEO / Viewer</option><option value="admin">Admin</option></select></div>
-          <div class="field" id="nuProjWrap"><label>Assigned project (PM)</label><select id="nuProject"></select></div>
-        </div>
-        <button class="btn primary" id="nuAdd">Add user</button>
-        <div class="note" id="nuMsg" style="margin-top:8px"></div>
-      </div>
-      <div class="card"><h2>Users</h2><div id="userList"></div></div>
-    </div>
-
-  </div>
-  <div class="foot">Mangalam Landmarks Schedule Control · all projects share one login · data saved to shared project storage</div>
+<div class="login" id="login">
+  <form class="lp" id="lform" autocomplete="off">
+    <h2>Engineering Targets</h2>
+    <p>Sign in with your Schedule Control name and PIN.</p>
+    <label for="lname">Name</label><input id="lname" type="text" required>
+    <label for="lpin">PIN</label><input id="lpin" type="password" inputmode="numeric" required>
+    <div class="err" id="lerr"></div>
+    <button class="btn pri" style="width:100%;margin-top:6px;padding:10px" id="lgo">Sign in</button>
+  </form>
 </div>
+<div class="toast" id="toast"></div>
 
-<div id="csvModal" class="csv-overlay hidden">
-  <div class="csv-box">
-    <h3 id="csvTitle">file.csv</h3>
-    <p class="note" style="margin:0">If the file download was blocked (preview windows often block downloads), copy the text below and paste it into Excel or Google Sheets — it is comma-separated. On the live Vercel site the download works normally.</p>
-    <textarea id="csvText" readonly></textarea>
-    <div class="btn-row"><button class="btn primary" id="csvCopy">Copy all</button><button class="btn" id="csvClose">Close</button></div>
-  </div>
-</div>
-
-<script>const TREE_DATA = [{"name":"Mangalam Destination Marvel D","duration":689.0,"start":"2025-04-01","finish":"2027-02-18","id":"T0001","children":[{"name":"Excavation","duration":30.0,"start":"2025-04-01","finish":"2025-04-30","id":"T0002","children":[],"milestone":false,"isLeaf":true},{"name":"RCC Substructure","duration":76.0,"start":"2025-05-01","finish":"2025-07-15","id":"T0003","children":[{"name":"PCC Below raft","duration":3.0,"start":"2025-05-01","finish":"2025-05-03","id":"T0004","children":[],"milestone":false,"isLeaf":true},{"name":"Waterproofing above PCC","duration":6.0,"start":"2025-05-04","finish":"2025-05-09","id":"T0005","children":[],"milestone":false,"isLeaf":true},{"name":"Raft Reinforcement","duration":6.0,"start":"2025-05-10","finish":"2025-05-15","id":"T0006","children":[],"milestone":false,"isLeaf":true},{"name":"Footing Reinforcement","duration":6.0,"start":"2025-05-15","finish":"2025-05-20","id":"T0007","children":[],"milestone":false,"isLeaf":true},{"name":"Raft Casting","duration":2.0,"start":"2025-05-21","finish":"2025-05-22","id":"T0008","children":[],"milestone":false,"isLeaf":true},{"name":"Footing Casting","duration":5.0,"start":"2025-05-23","finish":"2025-05-27","id":"T0009","children":[],"milestone":false,"isLeaf":true},{"name":"Stub and Lift Wall Column","duration":12.0,"start":"2025-05-28","finish":"2025-06-08","id":"T0010","children":[],"milestone":false,"isLeaf":true},{"name":"Lift Wall Waterproofing","duration":10.0,"start":"2025-06-09","finish":"2025-06-18","id":"T0011","children":[],"milestone":false,"isLeaf":true},{"name":"Backfillinng","duration":12.0,"start":"2025-06-19","finish":"2025-06-30","id":"T0012","children":[],"milestone":false,"isLeaf":true},{"name":"Plinth Beam reinforcement","duration":5.0,"start":"2025-06-29","finish":"2025-07-03","id":"T0013","children":[],"milestone":false,"isLeaf":true},{"name":"Plinth Beam Shuttering","duration":7.0,"start":"2025-07-04","finish":"2025-07-10","id":"T0014","children":[],"milestone":false,"isLeaf":true},{"name":"Plinth beam Casting","duration":5.0,"start":"2025-07-11","finish":"2025-07-15","id":"T0015","children":[{"name":"15%- On Completion of Plinth","duration":0.0,"start":"2025-07-15","finish":"2025-07-15","id":"T0016","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"RCC Superstructure","duration":348.0,"start":"2025-07-01","finish":"2026-06-13","id":"T0017","children":[{"name":"1st Slab = Parking Floor","duration":31.0,"start":"2025-07-01","finish":"2025-07-31","id":"T0018","children":[{"name":"Column +Lift+Staircase","duration":16.0,"start":"2025-07-01","finish":"2025-07-16","id":"T0019","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Shuttering","duration":18.0,"start":"2025-07-08","finish":"2025-07-25","id":"T0020","children":[],"milestone":false,"isLeaf":true},{"name":"Slab reinforcement","duration":9.0,"start":"2025-07-21","finish":"2025-07-29","id":"T0021","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-07-30","finish":"2025-07-30","id":"T0022","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-07-31","finish":"2025-07-31","id":"T0023","children":[{"name":"15%- On Completion of 1st Slab","duration":0.0,"start":"2025-07-31","finish":"2025-07-31","id":"T0024","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"2nd Slab = 1st Floor","duration":25.0,"start":"2025-08-01","finish":"2025-08-25","id":"T0025","children":[{"name":"Column +Lift+Staircase","duration":14.0,"start":"2025-08-01","finish":"2025-08-14","id":"T0026","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Shuttering","duration":13.0,"start":"2025-08-06","finish":"2025-08-18","id":"T0027","children":[],"milestone":false,"isLeaf":true},{"name":"Slab reinforcement","duration":8.0,"start":"2025-08-16","finish":"2025-08-23","id":"T0028","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-08-24","finish":"2025-08-24","id":"T0029","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-08-25","finish":"2025-08-25","id":"T0030","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"3rd Slab = 2nd Floor","duration":16.0,"start":"2025-08-26","finish":"2025-09-10","id":"T0031","children":[{"name":"Column +Lift+Staircase","duration":12.0,"start":"2025-08-26","finish":"2025-09-06","id":"T0032","children":[{"name":"Slab Shuttering","duration":10.0,"start":"2025-08-28","finish":"2025-09-06","id":"T0033","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":5.0,"start":"2025-09-04","finish":"2025-09-08","id":"T0034","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-09-09","finish":"2025-09-09","id":"T0035","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-09-10","finish":"2025-09-10","id":"T0036","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"4th Slab = 3rd Floor","duration":14.0,"start":"2025-09-11","finish":"2025-09-24","id":"T0037","children":[{"name":"Column +Lift+Staircase","duration":12.0,"start":"2025-09-11","finish":"2025-09-22","id":"T0038","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2025-09-13","finish":"2025-09-20","id":"T0039","children":[],"milestone":false,"isLeaf":true},{"name":"Slab reinforcement","duration":5.0,"start":"2025-09-18","finish":"2025-09-22","id":"T0040","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-09-23","finish":"2025-09-23","id":"T0041","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-09-24","finish":"2025-09-24","id":"T0042","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"5th Slab = 4th Floor","duration":16.0,"start":"2025-09-25","finish":"2025-10-10","id":"T0043","children":[{"name":"Column +Lift+Staircase","duration":6.0,"start":"2025-09-25","finish":"2025-09-30","id":"T0044","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Shuttering","duration":6.0,"start":"2025-10-01","finish":"2025-10-06","id":"T0045","children":[],"milestone":false,"isLeaf":true},{"name":"Slab reinforcement","duration":5.0,"start":"2025-10-04","finish":"2025-10-08","id":"T0046","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-10-09","finish":"2025-10-09","id":"T0047","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-10-10","finish":"2025-10-10","id":"T0048","children":[{"name":"15%- On Completion of 5th Slab","duration":0.0,"start":"2025-10-10","finish":"2025-10-10","id":"T0049","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"6th Slab = 5th Floor","duration":14.0,"start":"2025-10-11","finish":"2025-10-24","id":"T0050","children":[{"name":"Column +Lift+Staircase","duration":12.0,"start":"2025-10-11","finish":"2025-10-22","id":"T0051","children":[{"name":"Slab Shuttering","duration":7.0,"start":"2025-10-14","finish":"2025-10-20","id":"T0052","children":[],"milestone":false,"isLeaf":true},{"name":"Slab reinforcement","duration":5.0,"start":"2025-10-18","finish":"2025-10-22","id":"T0053","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-10-23","finish":"2025-10-23","id":"T0054","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-10-24","finish":"2025-10-24","id":"T0055","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"7th Slab = 6th Floor","duration":14.0,"start":"2025-10-25","finish":"2025-11-07","id":"T0056","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2025-10-25","finish":"2025-11-03","id":"T0057","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2025-10-27","finish":"2025-11-03","id":"T0058","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":3.0,"start":"2025-11-03","finish":"2025-11-05","id":"T0059","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-11-06","finish":"2025-11-06","id":"T0060","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-11-07","finish":"2025-11-07","id":"T0061","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"8th Slab = 7th Floor","duration":14.0,"start":"2025-11-08","finish":"2025-11-21","id":"T0062","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2025-11-08","finish":"2025-11-17","id":"T0063","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2025-11-10","finish":"2025-11-17","id":"T0064","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":6.0,"start":"2025-11-14","finish":"2025-11-19","id":"T0065","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-11-20","finish":"2025-11-20","id":"T0066","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-11-21","finish":"2025-11-21","id":"T0067","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"9th Slab = 8th Floor","duration":14.0,"start":"2025-11-22","finish":"2025-12-05","id":"T0068","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2025-11-22","finish":"2025-12-01","id":"T0069","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2025-11-24","finish":"2025-12-01","id":"T0070","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":4.0,"start":"2025-11-30","finish":"2025-12-03","id":"T0071","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-12-04","finish":"2025-12-04","id":"T0072","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-12-05","finish":"2025-12-05","id":"T0073","children":[{"name":"15%- On Completion of 9th Slab","duration":0.0,"start":"2025-12-05","finish":"2025-12-05","id":"T0074","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"10th Slab = 9th Floor","duration":14.0,"start":"2025-12-06","finish":"2025-12-19","id":"T0075","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2025-12-06","finish":"2025-12-15","id":"T0076","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2025-12-08","finish":"2025-12-15","id":"T0077","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":4.0,"start":"2025-12-14","finish":"2025-12-17","id":"T0078","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2025-12-18","finish":"2025-12-18","id":"T0079","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2025-12-19","finish":"2025-12-19","id":"T0080","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"11th Slab = 10th Floor","duration":14.0,"start":"2025-12-20","finish":"2026-01-02","id":"T0081","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2025-12-20","finish":"2025-12-29","id":"T0082","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2025-12-22","finish":"2025-12-29","id":"T0083","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":4.0,"start":"2025-12-28","finish":"2025-12-31","id":"T0084","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2026-01-01","finish":"2026-01-01","id":"T0085","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2026-01-02","finish":"2026-01-02","id":"T0086","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"12th Slab = 11th Floor","duration":14.0,"start":"2026-01-03","finish":"2026-01-16","id":"T0087","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2026-01-03","finish":"2026-01-12","id":"T0088","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2026-01-05","finish":"2026-01-12","id":"T0089","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":5.0,"start":"2026-01-10","finish":"2026-01-14","id":"T0090","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2026-01-15","finish":"2026-01-15","id":"T0091","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2026-01-16","finish":"2026-01-16","id":"T0092","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"13th Slab = 12th Floor","duration":14.0,"start":"2026-01-17","finish":"2026-01-30","id":"T0093","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2026-01-17","finish":"2026-01-26","id":"T0094","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2026-01-19","finish":"2026-01-26","id":"T0095","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":5.0,"start":"2026-01-24","finish":"2026-01-28","id":"T0096","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2026-01-29","finish":"2026-01-29","id":"T0097","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2026-01-30","finish":"2026-01-30","id":"T0098","children":[{"name":"15%- On Completion of 13th Slab","duration":0.0,"start":"2026-01-30","finish":"2026-01-30","id":"T0099","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"14th Slab = 13th Floor","duration":14.0,"start":"2026-01-31","finish":"2026-02-13","id":"T0100","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2026-01-31","finish":"2026-02-09","id":"T0101","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2026-02-02","finish":"2026-02-09","id":"T0102","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":5.0,"start":"2026-02-07","finish":"2026-02-11","id":"T0103","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2026-02-12","finish":"2026-02-12","id":"T0104","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2026-02-13","finish":"2026-02-13","id":"T0105","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"15th Slab = 14th Floor","duration":14.0,"start":"2026-02-14","finish":"2026-02-27","id":"T0106","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2026-02-14","finish":"2026-02-23","id":"T0107","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2026-02-16","finish":"2026-02-23","id":"T0108","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":5.0,"start":"2026-02-21","finish":"2026-02-25","id":"T0109","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2026-02-26","finish":"2026-02-26","id":"T0110","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2026-02-27","finish":"2026-02-27","id":"T0111","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"16th Slab = Terrace Floor","duration":14.0,"start":"2026-03-12","finish":"2026-03-25","id":"T0112","children":[{"name":"Column +Lift+Staircase","duration":10.0,"start":"2026-03-12","finish":"2026-03-21","id":"T0113","children":[{"name":"Slab Shuttering","duration":8.0,"start":"2026-03-14","finish":"2026-03-21","id":"T0114","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Slab reinforcement","duration":5.0,"start":"2026-03-19","finish":"2026-03-23","id":"T0115","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Conduiting & Checking","duration":1.0,"start":"2026-03-24","finish":"2026-03-24","id":"T0116","children":[],"milestone":false,"isLeaf":true},{"name":"Slab Casting","duration":1.0,"start":"2026-03-25","finish":"2026-03-25","id":"T0117","children":[{"name":"15%- On Completion of Terrace","duration":0.0,"start":"2026-03-25","finish":"2026-03-25","id":"T0118","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"LMR/OHWT RCC","duration":80.0,"start":"2026-03-26","finish":"2026-06-13","id":"T0119","children":[{"name":"Columns & Lift Reinforcement","duration":15.0,"start":"2026-03-26","finish":"2026-04-09","id":"T0120","children":[],"milestone":false,"isLeaf":true},{"name":"Columns & Lift shaft shuttering","duration":10.0,"start":"2026-04-02","finish":"2026-04-11","id":"T0121","children":[],"milestone":false,"isLeaf":true},{"name":"Casting of Columns & Lift shaft","duration":10.0,"start":"2026-04-07","finish":"2026-04-16","id":"T0122","children":[],"milestone":false,"isLeaf":true},{"name":"Beam & Slab Shuttering for bottom slab","duration":8.0,"start":"2026-04-17","finish":"2026-04-24","id":"T0123","children":[],"milestone":false,"isLeaf":true},{"name":"Beam , Slab Reinforcement","duration":6.0,"start":"2026-04-23","finish":"2026-04-28","id":"T0124","children":[],"milestone":false,"isLeaf":true},{"name":"Bottom Slab Casting","duration":6.0,"start":"2026-04-29","finish":"2026-05-04","id":"T0125","children":[],"milestone":false,"isLeaf":true},{"name":"Wall Reinforcement","duration":6.0,"start":"2026-05-05","finish":"2026-05-10","id":"T0126","children":[],"milestone":false,"isLeaf":true},{"name":"Wall shuttering","duration":6.0,"start":"2026-05-11","finish":"2026-05-16","id":"T0127","children":[],"milestone":false,"isLeaf":true},{"name":"Wall casting","duration":8.0,"start":"2026-05-17","finish":"2026-05-24","id":"T0128","children":[],"milestone":false,"isLeaf":true},{"name":"Top Slab Shuttering","duration":8.0,"start":"2026-05-25","finish":"2026-06-01","id":"T0129","children":[],"milestone":false,"isLeaf":true},{"name":"Top Slab Reinforcement","duration":10.0,"start":"2026-06-02","finish":"2026-06-11","id":"T0130","children":[],"milestone":false,"isLeaf":true},{"name":"Top Slab Casting","duration":2.0,"start":"2026-06-12","finish":"2026-06-13","id":"T0131","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Finishing","duration":466.0,"start":"2025-11-04","finish":"2027-02-12","id":"T0132","children":[{"name":"BBM","duration":258.0,"start":"2025-11-04","finish":"2026-07-19","id":"T0133","children":[{"name":"AAC Blockwork 1st Floor","duration":15.0,"start":"2025-11-04","finish":"2025-11-18","id":"T0134","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 2nd Floor","duration":15.0,"start":"2025-11-19","finish":"2025-12-03","id":"T0135","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 3rd Floor","duration":15.0,"start":"2025-12-04","finish":"2025-12-18","id":"T0136","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 4th Floor","duration":15.0,"start":"2025-12-19","finish":"2026-01-02","id":"T0137","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 5th Floor","duration":15.0,"start":"2026-01-03","finish":"2026-01-17","id":"T0138","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 6th Floor","duration":15.0,"start":"2026-01-18","finish":"2026-02-01","id":"T0139","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 7th Floor","duration":15.0,"start":"2026-02-02","finish":"2026-02-16","id":"T0140","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 8th Floor","duration":12.0,"start":"2026-03-01","finish":"2026-03-12","id":"T0141","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 9th Floor","duration":12.0,"start":"2026-03-13","finish":"2026-03-24","id":"T0142","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 10th Floor","duration":12.0,"start":"2026-04-01","finish":"2026-04-12","id":"T0143","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 11th Floor","duration":12.0,"start":"2026-04-13","finish":"2026-04-24","id":"T0144","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 12th Floor","duration":12.0,"start":"2026-04-25","finish":"2026-05-06","id":"T0145","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 13th Floor","duration":30.0,"start":"2026-05-10","finish":"2026-06-08","id":"T0146","children":[],"milestone":false,"isLeaf":true},{"name":"AAC Blockwork 14th Floor","duration":12.0,"start":"2026-05-11","finish":"2026-06-15","id":"T0147","children":[],"milestone":false,"isLeaf":true},{"name":"OHWT / LMR BBM Work","duration":30.0,"start":"2026-06-20","finish":"2026-07-19","id":"T0148","children":[],"milestone":false,"isLeaf":true},{"name":"Internal Plaster","duration":193.88,"start":"2025-12-19","finish":"2026-06-30","id":"T0149","children":[{"name":"Internal plaster 1st Floor","duration":12.0,"start":"2025-12-19","finish":"2025-12-30","id":"T0150","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 2nd Floor","duration":12.0,"start":"2026-01-03","finish":"2026-01-14","id":"T0151","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 3rd Floor","duration":12.0,"start":"2026-01-18","finish":"2026-01-29","id":"T0152","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 4th Floor","duration":12.0,"start":"2026-02-02","finish":"2026-02-13","id":"T0153","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 5th Floor","duration":12.0,"start":"2026-02-17","finish":"2026-02-28","id":"T0154","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 6th Floor","duration":12.0,"start":"2026-03-13","finish":"2026-03-24","id":"T0155","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 7th Floor","duration":12.0,"start":"2026-03-20","finish":"2026-03-31","id":"T0156","children":[{"name":"Internal plaster 8th Floor","duration":12.0,"start":"2026-03-20","finish":"2026-03-31","id":"T0157","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Internal plaster 9th Floor","duration":12.0,"start":"2026-04-01","finish":"2026-04-12","id":"T0158","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 10th Floor","duration":12.0,"start":"2026-04-13","finish":"2026-04-24","id":"T0159","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 11th Floor","duration":12.0,"start":"2026-04-25","finish":"2026-05-06","id":"T0160","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 12th Floor","duration":12.0,"start":"2026-05-07","finish":"2026-05-18","id":"T0161","children":[],"milestone":false,"isLeaf":true},{"name":"Internal plaster 13th Floor","duration":12.0,"start":"2026-06-01","finish":"2026-06-30","id":"T0162","children":[{"name":"Internal plaster 14th Floor","duration":12.0,"start":"2026-06-18","finish":"2026-06-30","id":"T0163","children":[{"name":"5%- On Completion of brick walls/ Internal Plaster of the said flat","duration":0.0,"start":"2026-06-30","finish":"2026-06-30","id":"T0164","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Gypsum Plaster","duration":290.0,"start":"2025-12-31","finish":"2026-10-16","id":"T0165","children":[{"name":"Gypsum plaster 1st Floor","duration":12.0,"start":"2025-12-31","finish":"2026-01-11","id":"T0166","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 2nd Floor","duration":12.0,"start":"2026-01-12","finish":"2026-01-23","id":"T0167","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 3rd Floor","duration":12.0,"start":"2026-01-24","finish":"2026-02-04","id":"T0168","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 4th Floor","duration":12.0,"start":"2026-02-05","finish":"2026-02-16","id":"T0169","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 5th Floor","duration":12.0,"start":"2026-02-27","finish":"2026-03-10","id":"T0170","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 6th Floor","duration":12.0,"start":"2026-07-01","finish":"2026-07-12","id":"T0171","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 7th Floor","duration":12.0,"start":"2026-07-13","finish":"2026-07-24","id":"T0172","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 8th Floor","duration":12.0,"start":"2026-07-25","finish":"2026-08-05","id":"T0173","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 9th Floor","duration":12.0,"start":"2026-08-06","finish":"2026-08-17","id":"T0174","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 10th Floor","duration":12.0,"start":"2026-08-18","finish":"2026-08-29","id":"T0175","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 11th Floor","duration":12.0,"start":"2026-08-30","finish":"2026-09-10","id":"T0176","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 12th Floor","duration":12.0,"start":"2026-09-11","finish":"2026-09-22","id":"T0177","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 13th Floor","duration":12.0,"start":"2026-09-23","finish":"2026-10-04","id":"T0178","children":[],"milestone":false,"isLeaf":true},{"name":"Gypsum plaster 14th Floor","duration":12.0,"start":"2026-10-05","finish":"2026-10-16","id":"T0179","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Fabrication","duration":178.88,"start":"2025-12-19","finish":"2026-06-15","id":"T0180","children":[{"name":"M S Grills and Balcony railings 1st Floor","duration":10.0,"start":"2025-12-19","finish":"2025-12-28","id":"T0181","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 2nd Floor","duration":10.0,"start":"2025-12-29","finish":"2026-01-07","id":"T0182","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 3rd Floor","duration":10.0,"start":"2026-01-08","finish":"2026-01-17","id":"T0183","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 4th Floor","duration":10.0,"start":"2026-01-18","finish":"2026-01-27","id":"T0184","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 5th Floor","duration":10.0,"start":"2026-01-28","finish":"2026-02-06","id":"T0185","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 6th Floor","duration":10.0,"start":"2026-02-07","finish":"2026-02-16","id":"T0186","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 7th Floor","duration":10.0,"start":"2026-02-17","finish":"2026-02-26","id":"T0187","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 8th Floor","duration":10.0,"start":"2026-03-01","finish":"2026-03-10","id":"T0188","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 9th Floor","duration":10.0,"start":"2026-03-11","finish":"2026-03-20","id":"T0189","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 10th Floor","duration":12.0,"start":"2026-04-13","finish":"2026-04-24","id":"T0190","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 11th Floor","duration":5.88,"start":"2026-04-25","finish":"2026-04-30","id":"T0191","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 12th Floor","duration":12.0,"start":"2026-04-30","finish":"2026-05-12","id":"T0192","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 13th Floor","duration":12.0,"start":"2026-06-01","finish":"2026-06-12","id":"T0193","children":[],"milestone":false,"isLeaf":true},{"name":"M S Grills and Balcony railings 14th Floor","duration":10.88,"start":"2026-06-05","finish":"2026-06-15","id":"T0194","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Waterproofing Works","duration":271.88,"start":"2026-01-30","finish":"2026-10-28","id":"T0195","children":[{"name":"Toilet Waterproofing","duration":195.88,"start":"2026-01-30","finish":"2026-08-13","id":"T0196","children":[{"name":"1st floor Toilet Chemical Waterproofing","duration":16.0,"start":"2026-01-30","finish":"2026-02-14","id":"T0197","children":[],"milestone":false,"isLeaf":true},{"name":"2nd floor Toilet Chemical Waterproofing","duration":16.0,"start":"2026-02-15","finish":"2026-03-02","id":"T0198","children":[],"milestone":false,"isLeaf":true},{"name":"3rd floor Toilet Chemical Waterproofing","duration":16.0,"start":"2026-03-03","finish":"2026-03-18","id":"T0199","children":[],"milestone":false,"isLeaf":true},{"name":"4th floor Toilet Chemical Waterproofing","duration":16.0,"start":"2026-03-16","finish":"2026-03-31","id":"T0200","children":[],"milestone":false,"isLeaf":true},{"name":"5th floor Toilet Chemical Waterproofing","duration":16.0,"start":"2026-04-01","finish":"2026-04-16","id":"T0201","children":[],"milestone":false,"isLeaf":true},{"name":"6th floor Toilet Chemical Waterproofing","duration":16.0,"start":"2026-04-17","finish":"2026-05-02","id":"T0202","children":[],"milestone":false,"isLeaf":true},{"name":"7th floor Toilet Chemical Waterproofing","duration":16.0,"start":"2026-05-03","finish":"2026-05-18","id":"T0203","children":[],"milestone":false,"isLeaf":true},{"name":"8th floor Toilet Chemical Waterproofing","duration":16.0,"start":"2026-05-19","finish":"2026-06-03","id":"T0204","children":[],"milestone":false,"isLeaf":true},{"name":"9th floor Toilet Chemical Waterproofing","duration":6.88,"start":"2026-06-04","finish":"2026-06-10","id":"T0205","children":[],"milestone":false,"isLeaf":true},{"name":"10th floor Toilet Chemical Waterproofing","duration":10.88,"start":"2026-06-08","finish":"2026-06-18","id":"T0206","children":[],"milestone":false,"isLeaf":true},{"name":"11th floor Toilet Chemical Waterproofing","duration":14.0,"start":"2026-06-18","finish":"2026-07-02","id":"T0207","children":[],"milestone":false,"isLeaf":true},{"name":"12th floor Toilet Chemical Waterproofing","duration":14.0,"start":"2026-07-02","finish":"2026-07-16","id":"T0208","children":[],"milestone":false,"isLeaf":true},{"name":"13th floor Toilet Chemical Waterproofing","duration":14.0,"start":"2026-07-16","finish":"2026-07-30","id":"T0209","children":[],"milestone":false,"isLeaf":true},{"name":"14th floor Toilet Chemical Waterproofing","duration":14.0,"start":"2026-07-30","finish":"2026-08-13","id":"T0210","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Balcony Waterproofing","duration":189.0,"start":"2026-04-01","finish":"2026-10-06","id":"T0211","children":[{"name":"1st floor Balcony Waterproofing","duration":14.0,"start":"2026-04-01","finish":"2026-04-14","id":"T0212","children":[],"milestone":false,"isLeaf":true},{"name":"2nd floor Balcony Waterproofing","duration":14.0,"start":"2026-04-15","finish":"2026-04-28","id":"T0213","children":[],"milestone":false,"isLeaf":true},{"name":"3rd floor Balcony Waterproofing","duration":14.0,"start":"2026-04-29","finish":"2026-05-12","id":"T0214","children":[],"milestone":false,"isLeaf":true},{"name":"4th floor Balcony Waterproofing","duration":14.0,"start":"2026-05-13","finish":"2026-05-26","id":"T0215","children":[],"milestone":false,"isLeaf":true},{"name":"5th floor Balcony Waterproofing","duration":14.0,"start":"2026-05-27","finish":"2026-06-09","id":"T0216","children":[],"milestone":false,"isLeaf":true},{"name":"6th floor Balcony Waterproofing","duration":14.0,"start":"2026-06-10","finish":"2026-06-23","id":"T0217","children":[],"milestone":false,"isLeaf":true},{"name":"7th floor Balcony Waterproofing","duration":14.0,"start":"2026-06-16","finish":"2026-06-29","id":"T0218","children":[],"milestone":false,"isLeaf":true},{"name":"8th floor Balcony Waterproofing","duration":14.0,"start":"2026-07-01","finish":"2026-07-14","id":"T0219","children":[],"milestone":false,"isLeaf":true},{"name":"9th floor Balcony Waterproofing","duration":14.0,"start":"2026-07-15","finish":"2026-07-28","id":"T0220","children":[],"milestone":false,"isLeaf":true},{"name":"10th floor Balcony Waterproofing","duration":14.0,"start":"2026-07-29","finish":"2026-08-11","id":"T0221","children":[],"milestone":false,"isLeaf":true},{"name":"11th floor Balcony Waterproofing","duration":14.0,"start":"2026-08-12","finish":"2026-08-25","id":"T0222","children":[],"milestone":false,"isLeaf":true},{"name":"12th floor Balcony Waterproofing","duration":14.0,"start":"2026-08-26","finish":"2026-09-08","id":"T0223","children":[],"milestone":false,"isLeaf":true},{"name":"13th floor Balcony Waterproofing","duration":14.0,"start":"2026-09-09","finish":"2026-09-22","id":"T0224","children":[],"milestone":false,"isLeaf":true},{"name":"14th floor Balcony Waterproofing","duration":14.0,"start":"2026-09-23","finish":"2026-10-06","id":"T0225","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Top Terrace Waterproofing","duration":45.0,"start":"2026-09-13","finish":"2026-10-28","id":"T0226","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Plumbing Works","duration":331.88,"start":"2025-12-31","finish":"2026-11-27","id":"T0227","children":[{"name":"Internal Plumbing Work","duration":179.88,"start":"2025-12-31","finish":"2026-06-28","id":"T0228","children":[{"name":"1st Floor Piping Work","duration":6.0,"start":"2025-12-31","finish":"2026-01-05","id":"T0229","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Piping Work","duration":6.0,"start":"2026-01-12","finish":"2026-01-17","id":"T0230","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Piping Work","duration":6.0,"start":"2026-01-24","finish":"2026-01-29","id":"T0231","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Piping Work","duration":6.0,"start":"2026-02-05","finish":"2026-02-10","id":"T0232","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Piping Work","duration":6.0,"start":"2026-02-17","finish":"2026-02-22","id":"T0233","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Piping Work","duration":6.0,"start":"2026-02-23","finish":"2026-02-28","id":"T0234","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Piping Work","duration":10.0,"start":"2026-03-01","finish":"2026-03-10","id":"T0235","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Piping Work","duration":10.0,"start":"2026-03-11","finish":"2026-03-20","id":"T0236","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Piping Work","duration":10.0,"start":"2026-04-01","finish":"2026-04-10","id":"T0237","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Piping Work","duration":10.0,"start":"2026-04-11","finish":"2026-04-20","id":"T0238","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Piping Work","duration":10.0,"start":"2026-04-21","finish":"2026-04-30","id":"T0239","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Piping Work","duration":10.0,"start":"2026-06-01","finish":"2026-06-10","id":"T0240","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Piping Work","duration":7.88,"start":"2026-06-11","finish":"2026-06-18","id":"T0241","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Piping Work","duration":10.0,"start":"2026-06-18","finish":"2026-06-28","id":"T0242","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"External Plumbing Works","duration":75.0,"start":"2026-09-13","finish":"2026-11-27","id":"T0243","children":[{"name":"Duct Downtake","duration":30.0,"start":"2026-09-13","finish":"2026-10-13","id":"T0244","children":[],"milestone":false,"isLeaf":true},{"name":"Top Terrace Looping Works","duration":30.0,"start":"2026-10-28","finish":"2026-11-27","id":"T0245","children":[{"name":"5%- On Completion of external plaster, external plumbing of the building","duration":0.0,"start":"2026-11-27","finish":"2026-11-27","id":"T0246","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"External Plaster","duration":165.88,"start":"2026-04-01","finish":"2026-09-13","id":"T0247","children":[{"name":"Duct Plaster","duration":133.88,"start":"2026-05-03","finish":"2026-09-13","id":"T0248","children":[{"name":"Duct below 7th Floor","duration":28.88,"start":"2026-05-03","finish":"2026-05-31","id":"T0249","children":[],"milestone":false,"isLeaf":true},{"name":"Duct above 7th Floor","duration":45.0,"start":"2026-07-30","finish":"2026-09-13","id":"T0250","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"External Faces Plaster","duration":126.38,"start":"2026-04-01","finish":"2026-08-05","id":"T0251","children":[{"name":"Sides below 7th Floor","duration":70.0,"start":"2026-04-01","finish":"2026-08-05","id":"T0252","children":[{"name":"Sides above 7th Floor","duration":45.0,"start":"2026-06-18","finish":"2026-08-02","id":"T0253","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Tiling Works","duration":269.0,"start":"2026-05-08","finish":"2027-01-31","id":"T0254","children":[{"name":"Kitchen Otta & Dado","duration":178.0,"start":"2026-05-08","finish":"2026-11-01","id":"T0255","children":[{"name":"1st Floor Kitchen Otta, Kitchen Dado","duration":12.0,"start":"2026-05-08","finish":"2026-05-19","id":"T0256","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Kitchen Otta, Kitchen Dado","duration":12.0,"start":"2026-05-20","finish":"2026-05-31","id":"T0257","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Kitchen Otta, Kitchen Dado","duration":12.0,"start":"2026-07-01","finish":"2026-07-12","id":"T0258","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Kitchen Otta, Kitchen Dado","duration":12.0,"start":"2026-07-13","finish":"2026-07-24","id":"T0259","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-07-25","finish":"2026-08-03","id":"T0260","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-08-04","finish":"2026-08-13","id":"T0261","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-08-14","finish":"2026-08-23","id":"T0262","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-08-24","finish":"2026-09-02","id":"T0263","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-09-03","finish":"2026-09-12","id":"T0264","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-09-13","finish":"2026-09-22","id":"T0265","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-09-23","finish":"2026-10-02","id":"T0266","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-10-03","finish":"2026-10-12","id":"T0267","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-10-13","finish":"2026-10-22","id":"T0268","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Kitchen Otta, Kitchen Dado","duration":10.0,"start":"2026-10-23","finish":"2026-11-01","id":"T0269","children":[],"milestone":false,"isLeaf":true},{"name":"Toilet Dado & Door Frame","duration":178.0,"start":"2026-05-08","finish":"2026-11-01","id":"T0270","children":[{"name":"1st Floor Toilet Granite & Toilet Dado","duration":12.0,"start":"2026-05-08","finish":"2026-05-19","id":"T0271","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Toilet Granite & Toilet Dado","duration":12.0,"start":"2026-05-20","finish":"2026-05-31","id":"T0272","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Toilet Granite & Toilet Dado","duration":12.0,"start":"2026-07-01","finish":"2026-07-12","id":"T0273","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Toilet Granite & Toilet Dado","duration":12.0,"start":"2026-07-13","finish":"2026-07-24","id":"T0274","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-07-25","finish":"2026-08-03","id":"T0275","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-08-04","finish":"2026-08-13","id":"T0276","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-08-14","finish":"2026-08-23","id":"T0277","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-08-24","finish":"2026-09-02","id":"T0278","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-09-03","finish":"2026-09-12","id":"T0279","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-09-13","finish":"2026-09-22","id":"T0280","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-09-23","finish":"2026-10-02","id":"T0281","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-10-03","finish":"2026-10-12","id":"T0282","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-10-13","finish":"2026-10-22","id":"T0283","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Toilet Granite & Toilet Dado","duration":10.0,"start":"2026-10-23","finish":"2026-11-01","id":"T0284","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Flat Flooring","duration":176.0,"start":"2026-08-09","finish":"2027-01-31","id":"T0285","children":[{"name":"1st Floor Flat Flooring","duration":12.0,"start":"2026-08-09","finish":"2026-08-20","id":"T0286","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Flat Flooring","duration":12.0,"start":"2026-08-21","finish":"2026-09-01","id":"T0287","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Flat Flooring","duration":12.0,"start":"2026-09-02","finish":"2026-09-13","id":"T0288","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Flat Flooring","duration":12.0,"start":"2026-09-14","finish":"2026-09-25","id":"T0289","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Flat Flooring","duration":12.0,"start":"2026-09-26","finish":"2026-10-07","id":"T0290","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Flat Flooring","duration":12.0,"start":"2026-10-08","finish":"2026-10-19","id":"T0291","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Flat Flooring","duration":12.0,"start":"2026-10-20","finish":"2026-10-31","id":"T0292","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Flat Flooring","duration":12.0,"start":"2026-11-01","finish":"2026-11-12","id":"T0293","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Flat Flooring","duration":12.0,"start":"2026-11-13","finish":"2026-11-24","id":"T0294","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Flat Flooring","duration":12.0,"start":"2026-11-25","finish":"2026-12-06","id":"T0295","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Flat Flooring","duration":12.0,"start":"2026-12-07","finish":"2026-12-18","id":"T0296","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Flat Flooring","duration":12.0,"start":"2026-12-19","finish":"2026-12-30","id":"T0297","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Flat Flooring","duration":12.0,"start":"2026-12-31","finish":"2027-01-11","id":"T0298","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Flat Flooring","duration":12.0,"start":"2027-01-12","finish":"2027-01-23","id":"T0299","children":[],"milestone":false,"isLeaf":true},{"name":"CA Flooring","duration":40.0,"start":"2026-12-23","finish":"2027-01-31","id":"T0300","children":[{"name":"5%- On completion of Flooring of the said apartment","duration":0.0,"start":"2027-01-23","finish":"2027-01-23","id":"T0301","children":[],"milestone":true,"isLeaf":true},{"name":"5%- On completion of lobbies up to the floor level of said apartment, staircase, lift wells","duration":0.0,"start":"2027-01-31","finish":"2027-01-31","id":"T0302","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Carpentry Works","duration":156.0,"start":"2026-08-21","finish":"2027-01-23","id":"T0303","children":[{"name":"Door Frame","duration":112.0,"start":"2026-08-21","finish":"2026-12-10","id":"T0304","children":[{"name":"1st Floor Door Frame Work","duration":8.0,"start":"2026-08-21","finish":"2026-08-28","id":"T0305","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Door Frame Work","duration":8.0,"start":"2026-08-29","finish":"2026-09-05","id":"T0306","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Door Frame Work","duration":8.0,"start":"2026-09-06","finish":"2026-09-13","id":"T0307","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Door Frame Work","duration":8.0,"start":"2026-09-14","finish":"2026-09-21","id":"T0308","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Door Frame Work","duration":8.0,"start":"2026-09-22","finish":"2026-09-29","id":"T0309","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Door Frame Work","duration":8.0,"start":"2026-09-30","finish":"2026-10-07","id":"T0310","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Door Frame Work","duration":8.0,"start":"2026-10-08","finish":"2026-10-15","id":"T0311","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Door Frame Work","duration":8.0,"start":"2026-10-16","finish":"2026-10-23","id":"T0312","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Door Frame Work","duration":8.0,"start":"2026-10-24","finish":"2026-10-31","id":"T0313","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Door Frame Work","duration":8.0,"start":"2026-11-01","finish":"2026-11-08","id":"T0314","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Door Frame Work","duration":8.0,"start":"2026-11-09","finish":"2026-11-16","id":"T0315","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Door Frame Work","duration":8.0,"start":"2026-11-17","finish":"2026-11-24","id":"T0316","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Door Frame Work","duration":8.0,"start":"2026-11-25","finish":"2026-12-02","id":"T0317","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Door Frame Work","duration":8.0,"start":"2026-12-03","finish":"2026-12-10","id":"T0318","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Door Shutter","duration":140.0,"start":"2026-09-06","finish":"2027-01-23","id":"T0319","children":[{"name":"Doors shutters and hardware 1st Floor","duration":10.0,"start":"2026-09-06","finish":"2026-09-15","id":"T0320","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 2nd Floor","duration":10.0,"start":"2026-09-16","finish":"2026-09-25","id":"T0321","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware3rd Floor","duration":10.0,"start":"2026-09-26","finish":"2026-10-05","id":"T0322","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 4th Floor","duration":10.0,"start":"2026-10-06","finish":"2026-10-15","id":"T0323","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 5th Floor","duration":10.0,"start":"2026-10-16","finish":"2026-10-25","id":"T0324","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 6th Floor","duration":10.0,"start":"2026-10-26","finish":"2026-11-04","id":"T0325","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 7th Floor","duration":10.0,"start":"2026-11-05","finish":"2026-11-14","id":"T0326","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 8th Floor","duration":10.0,"start":"2026-11-15","finish":"2026-11-24","id":"T0327","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 9th Floor","duration":10.0,"start":"2026-11-25","finish":"2026-12-04","id":"T0328","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware10th Floor","duration":10.0,"start":"2026-12-05","finish":"2026-12-14","id":"T0329","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 11th Floor","duration":10.0,"start":"2026-12-15","finish":"2026-12-24","id":"T0330","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 12th Floor","duration":10.0,"start":"2026-12-25","finish":"2027-01-03","id":"T0331","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 13th Floor","duration":10.0,"start":"2027-01-04","finish":"2027-01-13","id":"T0332","children":[],"milestone":false,"isLeaf":true},{"name":"Doors shutters and hardware 14th Floor","duration":10.0,"start":"2027-01-14","finish":"2027-01-23","id":"T0333","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Aluminium Window","duration":160.0,"start":"2026-08-21","finish":"2027-01-27","id":"T0334","children":[{"name":"1st Floor Aluminium Window","duration":8.0,"start":"2026-08-21","finish":"2026-08-28","id":"T0335","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Aluminium Window","duration":8.0,"start":"2026-09-02","finish":"2026-09-09","id":"T0336","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Aluminium Window","duration":8.0,"start":"2026-09-14","finish":"2026-09-21","id":"T0337","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Aluminium Window","duration":8.0,"start":"2026-09-26","finish":"2026-10-03","id":"T0338","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Aluminium Window","duration":8.0,"start":"2026-10-08","finish":"2026-10-15","id":"T0339","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Aluminium Window","duration":8.0,"start":"2026-10-20","finish":"2026-10-27","id":"T0340","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Aluminium Window","duration":8.0,"start":"2026-11-01","finish":"2026-11-08","id":"T0341","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Aluminium Window","duration":8.0,"start":"2026-11-13","finish":"2026-11-20","id":"T0342","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Aluminium Window","duration":8.0,"start":"2026-11-25","finish":"2026-12-02","id":"T0343","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Aluminium Window","duration":8.0,"start":"2026-12-07","finish":"2026-12-14","id":"T0344","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Aluminium Window","duration":8.0,"start":"2026-12-19","finish":"2026-12-26","id":"T0345","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Aluminium Window","duration":8.0,"start":"2026-12-31","finish":"2027-01-07","id":"T0346","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Aluminium Window","duration":8.0,"start":"2027-01-12","finish":"2027-01-19","id":"T0347","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Aluminium Window","duration":8.0,"start":"2027-01-20","finish":"2027-01-27","id":"T0348","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Electrical Works","duration":433.0,"start":"2025-11-19","finish":"2027-01-25","id":"T0349","children":[{"name":"I.P Preparatory Works ( Electrical Conduiting, Chiken Mesh )","duration":223.88,"start":"2025-11-19","finish":"2026-06-30","id":"T0350","children":[{"name":"Electrical Conduiting 1st Floor","duration":12.0,"start":"2025-11-19","finish":"2025-11-30","id":"T0351","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 2nd Floor","duration":12.0,"start":"2025-12-04","finish":"2025-12-15","id":"T0352","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 3rd Floor","duration":12.0,"start":"2025-12-19","finish":"2025-12-30","id":"T0353","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 4th Floor","duration":12.0,"start":"2026-01-03","finish":"2026-01-14","id":"T0354","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 5th Floor","duration":12.0,"start":"2026-01-18","finish":"2026-01-29","id":"T0355","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 6th Floor","duration":12.0,"start":"2026-02-02","finish":"2026-02-13","id":"T0356","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 7th Floor","duration":12.0,"start":"2026-02-17","finish":"2026-02-28","id":"T0357","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 8th Floor","duration":12.0,"start":"2026-03-13","finish":"2026-03-24","id":"T0358","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 9th Floor","duration":12.0,"start":"2026-03-25","finish":"2026-04-05","id":"T0359","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 10th Floor","duration":12.0,"start":"2026-04-13","finish":"2026-04-24","id":"T0360","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 11th Floor","duration":5.88,"start":"2026-04-25","finish":"2026-04-30","id":"T0361","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 12th Floor","duration":12.0,"start":"2026-05-07","finish":"2026-05-18","id":"T0362","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 13th Floor","duration":12.0,"start":"2026-06-09","finish":"2026-06-24","id":"T0363","children":[],"milestone":false,"isLeaf":true},{"name":"Electrical Conduiting 14th Floor","duration":12.0,"start":"2026-06-18","finish":"2026-06-30","id":"T0364","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Internal Wiring & Switches","duration":122.0,"start":"2026-09-26","finish":"2027-01-25","id":"T0365","children":[{"name":"1st Floor Internal Wiring & Switches","duration":8.0,"start":"2026-09-26","finish":"2026-10-03","id":"T0366","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Internal Wiring & Switches","duration":8.0,"start":"2026-10-04","finish":"2026-10-11","id":"T0367","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Internal Wiring & Switches","duration":8.0,"start":"2026-10-12","finish":"2026-10-19","id":"T0368","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-10-20","finish":"2026-10-27","id":"T0369","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-10-28","finish":"2026-11-04","id":"T0370","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-11-05","finish":"2026-11-12","id":"T0371","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-11-13","finish":"2026-11-20","id":"T0372","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-11-21","finish":"2026-11-28","id":"T0373","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-11-29","finish":"2026-12-06","id":"T0374","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-12-07","finish":"2026-12-14","id":"T0375","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-12-15","finish":"2026-12-22","id":"T0376","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-12-23","finish":"2026-12-30","id":"T0377","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Internal Wiring & Switches","duration":8.0,"start":"2026-12-31","finish":"2027-01-07","id":"T0378","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Internal Wiring & Switches","duration":8.0,"start":"2027-01-08","finish":"2027-01-15","id":"T0379","children":[],"milestone":false,"isLeaf":true},{"name":"CA Electrical Works","duration":30.0,"start":"2026-12-27","finish":"2027-01-25","id":"T0380","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Painting Works","duration":168.0,"start":"2026-08-21","finish":"2027-02-04","id":"T0381","children":[{"name":"Internal 2 Coat putty + 1 coat paint","duration":168.0,"start":"2026-08-21","finish":"2027-02-04","id":"T0382","children":[{"name":"1st Floor Internal Painting","duration":13.0,"start":"2026-08-21","finish":"2026-09-02","id":"T0383","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Internal Painting","duration":13.0,"start":"2026-09-01","finish":"2026-09-13","id":"T0384","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Internal Painting","duration":13.0,"start":"2026-09-13","finish":"2026-09-25","id":"T0385","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Internal Painting","duration":13.0,"start":"2026-09-25","finish":"2026-10-07","id":"T0386","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Internal Painting","duration":13.0,"start":"2026-10-07","finish":"2026-10-19","id":"T0387","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Internal Painting","duration":13.0,"start":"2026-10-19","finish":"2026-10-31","id":"T0388","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Internal Painting","duration":13.0,"start":"2026-10-31","finish":"2026-11-12","id":"T0389","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Internal Painting","duration":13.0,"start":"2026-11-12","finish":"2026-11-24","id":"T0390","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Internal Painting","duration":13.0,"start":"2026-11-24","finish":"2026-12-06","id":"T0391","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Internal Painting","duration":13.0,"start":"2026-12-06","finish":"2026-12-18","id":"T0392","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Internal Painting","duration":13.0,"start":"2026-12-18","finish":"2026-12-30","id":"T0393","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Internal Painting","duration":13.0,"start":"2026-12-30","finish":"2027-01-11","id":"T0394","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Internal Painting","duration":13.0,"start":"2027-01-11","finish":"2027-01-23","id":"T0395","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Internal Painting","duration":13.0,"start":"2027-01-23","finish":"2027-02-04","id":"T0396","children":[],"milestone":false,"isLeaf":true},{"name":"External Painting","duration":50.0,"start":"2026-09-13","finish":"2026-11-02","id":"T0397","children":[{"name":"External Primer","duration":20.0,"start":"2026-09-13","finish":"2026-10-03","id":"T0398","children":[],"milestone":false,"isLeaf":true},{"name":"External Painting 1st Coat","duration":15.0,"start":"2026-10-03","finish":"2026-10-18","id":"T0399","children":[],"milestone":false,"isLeaf":true},{"name":"External Painting 2nd Coat","duration":15.0,"start":"2026-10-18","finish":"2026-11-02","id":"T0400","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Acid wash","duration":56.0,"start":"2026-12-19","finish":"2027-02-12","id":"T0401","children":[{"name":"1st Floor Acidwash","duration":4.0,"start":"2026-12-19","finish":"2026-12-22","id":"T0402","children":[],"milestone":false,"isLeaf":true},{"name":"2nd Floor Acidwash","duration":4.0,"start":"2026-12-23","finish":"2026-12-26","id":"T0403","children":[],"milestone":false,"isLeaf":true},{"name":"3rd Floor Acidwash","duration":4.0,"start":"2026-12-27","finish":"2026-12-30","id":"T0404","children":[],"milestone":false,"isLeaf":true},{"name":"4th Floor Acidwash","duration":4.0,"start":"2026-12-31","finish":"2027-01-03","id":"T0405","children":[],"milestone":false,"isLeaf":true},{"name":"5th Floor Acidwash","duration":4.0,"start":"2027-01-04","finish":"2027-01-07","id":"T0406","children":[],"milestone":false,"isLeaf":true},{"name":"6th Floor Acidwash","duration":4.0,"start":"2027-01-08","finish":"2027-01-11","id":"T0407","children":[],"milestone":false,"isLeaf":true},{"name":"7th Floor Acidwash","duration":4.0,"start":"2027-01-12","finish":"2027-01-15","id":"T0408","children":[],"milestone":false,"isLeaf":true},{"name":"8th Floor Acidwash","duration":4.0,"start":"2027-01-16","finish":"2027-01-19","id":"T0409","children":[],"milestone":false,"isLeaf":true},{"name":"9th Floor Acidwash","duration":4.0,"start":"2027-01-20","finish":"2027-01-23","id":"T0410","children":[],"milestone":false,"isLeaf":true},{"name":"10th Floor Acidwash","duration":4.0,"start":"2027-01-24","finish":"2027-01-27","id":"T0411","children":[],"milestone":false,"isLeaf":true},{"name":"11th Floor Acidwash","duration":4.0,"start":"2027-01-28","finish":"2027-01-31","id":"T0412","children":[],"milestone":false,"isLeaf":true},{"name":"12th Floor Acidwash","duration":4.0,"start":"2027-02-01","finish":"2027-02-04","id":"T0413","children":[],"milestone":false,"isLeaf":true},{"name":"13th Floor Acidwash","duration":4.0,"start":"2027-02-05","finish":"2027-02-08","id":"T0414","children":[],"milestone":false,"isLeaf":true},{"name":"14th Floor Acidwash","duration":4.0,"start":"2027-02-09","finish":"2027-02-12","id":"T0415","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Services","duration":227.13,"start":"2026-06-18","finish":"2027-01-31","id":"T0416","children":[{"name":"Lift","duration":173.0,"start":"2026-08-12","finish":"2027-01-31","id":"T0417","children":[{"name":"Lift-1 Advance alongwith WO","duration":30.0,"start":"2026-08-12","finish":"2026-09-11","id":"T0418","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-1 Delivery of Material","duration":60.0,"start":"2026-09-12","finish":"2026-11-11","id":"T0419","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-1 Shaft Handover Work","duration":25.0,"start":"2026-11-12","finish":"2026-12-07","id":"T0420","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-1 Installation","duration":30.0,"start":"2026-12-08","finish":"2027-01-06","id":"T0421","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-1 Testing & Commissioning","duration":15.0,"start":"2027-01-07","finish":"2027-01-21","id":"T0422","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-2 Advance alongwith WO","duration":30.0,"start":"2026-08-22","finish":"2026-09-21","id":"T0423","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-2 Delivery of Material","duration":60.0,"start":"2026-09-22","finish":"2026-11-21","id":"T0424","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-2 Shaft Handover Work","duration":25.0,"start":"2026-11-22","finish":"2026-12-17","id":"T0425","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-2 Installation","duration":30.0,"start":"2026-12-18","finish":"2027-01-16","id":"T0426","children":[],"milestone":false,"isLeaf":true},{"name":"Lift-2 Testing & Commissioning","duration":15.0,"start":"2027-01-17","finish":"2027-01-31","id":"T0427","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Firefighting","duration":50.0,"start":"2026-06-18","finish":"2026-08-07","id":"T0428","children":[{"name":"Fire fighting pipes downtake","duration":25.0,"start":"2026-06-18","finish":"2026-07-13","id":"T0429","children":[],"milestone":false,"isLeaf":true},{"name":"Firefighting Testing & Commissioning","duration":25.0,"start":"2026-07-13","finish":"2026-08-07","id":"T0430","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"Garbage Chute","duration":30.0,"start":"2026-10-28","finish":"2026-11-27","id":"T0431","children":[{"name":"Solar Installations","duration":30.0,"start":"2026-10-28","finish":"2026-11-27","id":"T0432","children":[],"milestone":false,"isLeaf":true}],"milestone":false,"isLeaf":false},{"name":"5%- On Completion of lifts, water pumps, electrical fittings","duration":0.0,"start":"2027-01-31","finish":"2027-01-31","id":"T0433","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false},{"name":"Possession","duration":30.0,"start":"2027-01-20","finish":"2027-02-18","id":"T0434","children":[{"name":"CP & Sanitarywares","duration":30.0,"start":"2027-01-20","finish":"2027-02-18","id":"T0435","children":[{"name":"Quality Snag & De-Snag","duration":30.0,"start":"2027-01-20","finish":"2027-02-18","id":"T0436","children":[{"name":"Internal Painting 2nd Coat","duration":30.0,"start":"2027-01-20","finish":"2027-02-18","id":"T0437","children":[{"name":"Deep Cleaning","duration":30.0,"start":"2027-01-20","finish":"2027-02-18","id":"T0438","children":[{"name":"5%- At the time handing over of the possession of the Flat to the Allottee on or after receipt of occupancy certificate or completion certificate","duration":0.0,"start":"2027-02-18","finish":"2027-02-18","id":"T0439","children":[],"milestone":true,"isLeaf":true}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}],"milestone":false,"isLeaf":false}];</script>
 <script>
-/* ==================================================================
-   MANGALAM LANDMARKS — SCHEDULE CONTROL
-   Data layer: Google Sheet via Apps Script Web App.
-   Paste your deployed Apps Script URL below. Until then, the tool
-   runs in LOCAL PREVIEW mode (artifact storage) so you can test.
-   ================================================================== */
-const API_URL='https://script.google.com/macros/s/AKfycbxrXws6qnIYWQSUaApWkC8IGzJh2pyebBhb845JKcRrBmj0je-rEZHRFwJ2u62COSO2/exec';
-const MODE=/^https?:\/\//.test(API_URL)?'sheet':'local';
+// ─── CONFIG ──────────────────────────────────────────────────────
+// Paste the Web app URL of the Schedule Control Apps Script (the upgraded Code.gs) here.
+const API_URL  = 'PASTE_SCHEDULE_CONTROL_WEB_APP_URL_HERE';
+const GOOD_PCT = 100;   // green at or above this % of plan
+const WARN_PCT = 80;    // amber from here up to GOOD_PCT, red below
 
-/* ================= UTILITIES ================= */
-function toDate(s){return new Date(s+'T00:00:00');}
-function iso(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
-function fmtD(s){return toDate(s).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'});}
-function addDays(s,n){const d=toDate(s);d.setDate(d.getDate()+n);return iso(d);}
-function db(a,b){return Math.round((b-a)/86400000);}
-const TODAY=new Date();TODAY.setHours(0,0,0,0);
-const TODAY_ISO=iso(TODAY);
-function flatten(ns,o){o=o||[];ns.forEach(n=>{o.push(n);if(n.children&&n.children.length)flatten(n.children,o)});return o;}
-function slug(s){return s.replace(/[^a-z0-9]+/gi,'_').replace(/^_|_$/g,'').slice(0,40);}
-const okDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(toDate(s));
+// ─── STATE ───────────────────────────────────────────────────────
+let user = null, pin = '', DATA = null, QMAP = {}, curQ = null, open = {}, edits = {}, busy = false;
 
-/* ================= TREE <-> ROWS ================= */
-function flattenTreeToRows(tree){
-  const rows=[];
-  (function walk(ns,lv){ns.forEach(n=>{
-    rows.push({taskId:n.id,level:lv,name:n.name,milestone:!!n.milestone,duration:Number(n.duration)||0,baselineStart:n.start,baselineFinish:n.finish});
-    if(n.children&&n.children.length)walk(n.children,lv+1);
-  });})(tree[0].children,1);
-  return rows;
-}
-function treeFromTasks(name,rows){
-  const root={name,duration:0,start:null,finish:null,id:'ROOT',children:[],milestone:false,isLeaf:false};
-  const stack=[{node:root,level:0}];
-  rows.forEach(r=>{
-    let lv=Number(r.level)||1;
-    const prevLv=stack[stack.length-1].level;
-    if(lv>prevLv+1)lv=prevLv+1;
-    const node={name:r.name,duration:Number(r.duration)||0,start:r.baselineStart,finish:r.baselineFinish,
-      id:r.taskId,children:[],milestone:r.milestone===true||r.milestone==='Y'||r.milestone==='y',isLeaf:true};
-    while(stack.length&&stack[stack.length-1].level>=lv)stack.pop();
-    stack[stack.length-1].node.children.push(node);
-    stack.push({node,level:lv});
-  });
-  const all=flatten([root]);
-  all.forEach(n=>{n.isLeaf=n.children.length===0;if(!n.isLeaf&&n.id!=='ROOT')n.milestone=false;});
-  let mn=null,mx=null;
-  all.filter(n=>n.isLeaf).forEach(n=>{if(mn===null||n.start<mn)mn=n.start;if(mx===null||n.finish>mx)mx=n.finish;});
-  root.start=mn||TODAY_ISO;root.finish=mx||TODAY_ISO;root.duration=db(toDate(root.start),toDate(root.finish))+1;
-  return [root];
-}
+// ─── HELPERS ─────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = n => '₹' + n.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+const cr  = n => '₹' + (n / 1e7).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' Cr';
+const pct = (a, b) => b > 0 ? a / b * 100 : null;
+const pfmt = p => p === null ? '—' : p.toFixed(1) + '%';
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mlabel = m => m === 'Q' ? 'Whole quarter' : MON[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4);
+const dlabel = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? `${m[3]} ${MON[+m[2] - 1]} ${m[1]}` : ''; };
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; setTimeout(() => e.style.display = 'none', 3200); }
+const cls = p => p === null ? 'mut' : p >= GOOD_PCT ? 'good' : p >= WARN_PCT ? 'warn' : 'bad';
+const barCol = p => p === null ? '#9aa6bd' : p >= GOOD_PCT ? 'var(--grn)' : p >= WARN_PCT ? 'var(--acc)' : 'var(--red)';
+const statusTxt = p => p === null ? 'Not reported' : p >= GOOD_PCT ? 'On / above plan' : p >= WARN_PCT ? 'Slightly behind' : 'Behind plan';
 
-/* ================= DATA LAYER ================= */
-async function apiGet(params){
-  const qs=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
-  const r=await fetch(API_URL+'?'+qs);
-  if(!r.ok)throw new Error('Network '+r.status);
-  const j=await r.json();
-  if(j.error)throw new Error(j.error);
-  return j;
-}
-async function apiPost(body){
-  const r=await fetch(API_URL,{method:'POST',body:JSON.stringify(body)});
-  if(!r.ok)throw new Error('Network '+r.status);
-  const j=await r.json();
-  if(j.error)throw new Error(j.error);
+async function api(action, payload) {
+  if (API_URL.indexOf('PASTE_') === 0) throw new Error('API_URL is not set at the top of this file');
+  const res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({action}, payload))});
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const j = await res.json();
+  if (j.error) throw new Error(j.error);
   return j;
 }
 
-/* ---- local preview adapter (same API shape) ---- */
-const LKEY='ml-schedule-control-v3-local';
-let LDB=null,_lt=null;
-function localSave(){clearTimeout(_lt);_lt=setTimeout(async()=>{try{await window.storage.set(LKEY,JSON.stringify(LDB),true);}catch(e){console.error(e);}},250);}
-async function localInit(){
-  try{const r=await window.storage.get(LKEY,true);if(r&&r.value){LDB=JSON.parse(r.value);return;}}catch(e){}
-  LDB={users:[
-      {id:'u_admin',name:'Admin',pin:'1234',role:'admin',projectId:''},
-      {id:'u_ceo',name:'CEO',pin:'0000',role:'ceo',projectId:''},
-      {id:'u_pm',name:'Site PM',pin:'1111',role:'pm',projectId:'pr_dest'}],
-    projects:[{id:'pr_dest',name:'Mangalam Destination',createdAt:TODAY_ISO}],
-    towers:[{id:'tw_marveld',projectId:'pr_dest',name:'Marvel D Wing',createdAt:TODAY_ISO}],
-    tasks:{tw_marveld:flattenTreeToRows(TREE_DATA)},
-    schedule:{},status:{},revisions:{}};
-  localSave();
+// ─── DATA MODEL ──────────────────────────────────────────────────
+// QMAP[q] = {meta, months[], projects:[{name, buildings:[{name, plan:{m:n}, ach:{m:n}}]}]}
+function build(d) {
+  DATA = d; QMAP = {};
+  d.quarters.forEach(q => { QMAP[q.quarter] = {meta:q, months:String(q.months).split(',').filter(Boolean), projects:[], pi:{}}; });
+  const get = (q, p, b) => {
+    const Q = QMAP[q]; if (!Q) return null;
+    let P = Q.pi[p]; if (!P) { P = {name:p, buildings:[], bi:{}}; Q.pi[p] = P; Q.projects.push(P); }
+    let B = P.bi[b]; if (!B) { B = {name:b, plan:{}, ach:{}}; P.bi[b] = B; P.buildings.push(B); }
+    return B;
+  };
+  d.targets.forEach(r => { const B = get(r.quarter, r.project, r.building); if (B) B.plan[r.month] = (B.plan[r.month] || 0) + parseFloat(r.planned); });
+  d.achieved.forEach(r => { const B = get(r.quarter, r.project, r.building); if (B) B.ach[r.month] = (B.ach[r.month] || 0) + parseFloat(r.achieved); });
 }
-function localHandle(b){
-  const a=b.action;
-  if(a==='addUser'){const id='u_'+Date.now();LDB.users.push({id,name:b.name,pin:String(b.pin),role:b.role,projectId:b.projectId||''});localSave();return {ok:1,id};}
-  if(a==='updateUser'){LDB.users.forEach(u=>{if(u.id===b.id){if(b.pin!==undefined)u.pin=String(b.pin);if(b.projectId!==undefined)u.projectId=b.projectId;if(b.name!==undefined)u.name=b.name;}});localSave();return {ok:1};}
-  if(a==='deleteUser'){LDB.users=LDB.users.filter(u=>u.id!==b.id);localSave();return {ok:1};}
-  if(a==='createProject'){const id='pr_'+Date.now();LDB.projects.push({id,name:b.name,createdAt:TODAY_ISO});localSave();return {ok:1,id};}
-  if(a==='renameProject'){LDB.projects.forEach(p=>{if(p.id===b.id)p.name=b.name;});localSave();return {ok:1};}
-  if(a==='deleteProject'){if(LDB.towers.some(t=>t.projectId===b.id))return {error:'Project has towers — delete them first.'};LDB.projects=LDB.projects.filter(p=>p.id!==b.id);localSave();return {ok:1};}
-  if(a==='createTower'){const id='tw_'+Date.now();LDB.towers.push({id,projectId:b.projectId,name:b.name,createdAt:TODAY_ISO});LDB.tasks[id]=b.tasks;localSave();return {ok:1,id};}
-  if(a==='renameTower'){LDB.towers.forEach(t=>{if(t.id===b.id)t.name=b.name;});localSave();return {ok:1};}
-  if(a==='deleteTower'){LDB.towers=LDB.towers.filter(t=>t.id!==b.id);delete LDB.tasks[b.id];delete LDB.schedule[b.id];delete LDB.status[b.id];delete LDB.revisions[b.id];localSave();return {ok:1};}
-  if(a==='setStatus'){if(!LDB.status[b.towerId])LDB.status[b.towerId]={};if(!b.state||b.state==='pending')delete LDB.status[b.towerId][b.taskId];else LDB.status[b.towerId][b.taskId]={state:b.state,reason:b.reason||'',by:b.by||'',at:b.at||''};localSave();return {ok:1};}
-  if(a==='applyRevisionBatch'){if(!LDB.schedule[b.towerId])LDB.schedule[b.towerId]={};(b.updates||[]).forEach(u=>LDB.schedule[b.towerId][u.taskId]={start:u.start,finish:u.finish});if(!LDB.revisions[b.towerId])LDB.revisions[b.towerId]=[];const ex=LDB.revisions[b.towerId].length;(b.revisions||[]).forEach((r,i)=>LDB.revisions[b.towerId].push(Object.assign({},r,{no:ex+i+1})));localSave();return {ok:1};}
-  if(a==='resetTower'){delete LDB.schedule[b.towerId];if(!LDB.revisions[b.towerId])LDB.revisions[b.towerId]=[];LDB.revisions[b.towerId].push({no:LDB.revisions[b.towerId].length+1,date:TODAY_ISO,taskId:'',taskName:'FULL RESET — all dates restored to baseline',oldStart:'',oldFinish:'',newStart:b.start,newFinish:b.finish,shiftDays:0,cascaded:b.count||0,by:b.by,type:'reset',note:''});localSave();return {ok:1};}
-  return {error:'unknown action'};
+const sumv = o => Object.values(o).reduce((a, b) => a + b, 0);
+function bTot(B) {
+  const plan = sumv(B.plan), has = Object.keys(B.ach).length > 0, ach = sumv(B.ach);
+  let rep = 0;
+  if (has) rep = ('Q' in B.ach) ? plan : Object.keys(B.ach).reduce((s, m) => s + (B.plan[m] || 0), 0);
+  return {plan, ach, has, rep};
 }
-async function dataBootstrap(){
-  if(MODE==='sheet')return apiGet({action:'bootstrap'});
-  await localInit();
-  return {users:LDB.users,projects:LDB.projects,towers:LDB.towers};
-}
-async function dataGetTower(id){
-  if(MODE==='sheet')return apiGet({action:'tower',towerId:id});
-  const st=LDB.status[id]||{},sc=LDB.schedule[id]||{};
-  return {tasks:LDB.tasks[id]||[],
-    schedule:Object.entries(sc).map(([taskId,v])=>({taskId,currentStart:v.start,currentFinish:v.finish})),
-    status:Object.entries(st).map(([taskId,v])=>Object.assign({taskId},v)),
-    revisions:(LDB.revisions[id]||[]).slice()};
-}
-async function dataPost(body){
-  if(MODE==='sheet')return apiPost(body);
-  const r=localHandle(body);
-  if(r.error)throw new Error(r.error);
-  return r;
-}
-function writeErr(err){alert('Could not save to the database: '+err.message+'\nReloading current data.');reloadTower();}
+function pTot(P) { return agg(P.buildings.map(bTot)); }
+function agg(list) { return list.reduce((a, t) => ({plan:a.plan + t.plan, ach:a.ach + t.ach, has:a.has || t.has, rep:a.rep + t.rep}), {plan:0, ach:0, has:false, rep:0}); }
+function qTot(q) { return agg(QMAP[q].projects.map(pTot)); }
+const paceOf = t => t.has ? pct(t.ach, t.rep) : null;   // achieved vs plan of the periods actually reported
+const canEnter = q => user && (user.role === 'admin' || user.role === 'pm') && String(QMAP[q].meta.actualsLocked).toUpperCase() !== 'Y';
 
-/* ================= APP STATE ================= */
-let DB={users:[],projects:[],towers:[]};
-let currentUser=null,pendingUser=null,reviseTarget=null;
-let TW=null; // active tower meta
-let T={tree:null,schedule:{},status:{},revisions:[]};
-let ALL,BYID,LEAVES,MILES,SHIFTABLE,TOTAL_DUR,BASE_START,BASE_FINISH;
-
-function buildIndex(){
-  ALL=flatten(T.tree);BYID={};ALL.forEach(n=>BYID[n.id]=n);
-  LEAVES=ALL.filter(n=>n.isLeaf&&!n.milestone);
-  MILES=ALL.filter(n=>n.isLeaf&&n.milestone);
-  SHIFTABLE=ALL.filter(n=>n.isLeaf);
-  TOTAL_DUR=LEAVES.reduce((s,n)=>s+n.duration,0);
-  BASE_START=T.tree[0].start;BASE_FINISH=T.tree[0].finish;
-}
-function projName(pid){const p=DB.projects.find(x=>x.id===pid);return p?p.name:'—';}
-function visibleTowers(){
-  if(currentUser&&currentUser.role==='pm'&&currentUser.projectId)
-    return DB.towers.filter(t=>t.projectId===currentUser.projectId);
-  return DB.towers;
-}
-async function setTower(id){
-  TW=DB.towers.find(t=>t.id===id)||null;
-  if(!TW){T={tree:null};return;}
-  document.getElementById('headerSub').textContent='Loading '+TW.name+'…';
-  const d=await dataGetTower(id);
-  T={tree:treeFromTasks(TW.name,d.tasks),schedule:{},status:{},revisions:d.revisions.map(r=>Object.assign({},r,{no:Number(r.no)||0,shiftDays:Number(r.shiftDays)||0,cascaded:Number(r.cascaded)||0}))};
-  d.schedule.forEach(r=>{T.schedule[r.taskId]={start:r.currentStart,finish:r.currentFinish};});
-  d.status.forEach(r=>{T.status[r.taskId]={state:r.state,reason:r.reason||'',by:r.by||'',at:r.at||''};});
-  buildIndex();openPhases.clear();reviseTarget=null;
-  const fc=document.getElementById('revFormCard');if(fc)fc.classList.add('hidden');
-}
-async function reloadTower(){if(TW){await setTower(TW.id);renderAll();}}
-document.getElementById('btnRefresh').onclick=()=>reloadTower();
-
-/* ---------- accessors ---------- */
-function sched(id){const o=T.schedule[id];const n=BYID[id];return o?{start:o.start,finish:o.finish}:{start:n.start,finish:n.finish};}
-function stat(id){return T.status[id]||{state:'pending'};}
-function isDone(id){return stat(id).state==='completed';}
-function varDays(id){return db(toDate(BYID[id].finish),toDate(sched(id).finish));}
-function revCount(id){return T.revisions.filter(r=>r.taskId===id).length;}
-function nodeSched(node){
-  if(node.isLeaf)return sched(node.id);
-  let mn=null,mx=null;
-  flatten(node.children).filter(c=>c.isLeaf).forEach(c=>{
-    const s=sched(c.id);
-    if(mn===null||s.start<mn)mn=s.start;
-    if(mx===null||s.finish>mx)mx=s.finish;
+// ─── RENDER ──────────────────────────────────────────────────────
+function render() {
+  if (!DATA) return;
+  const qs = DATA.quarters.map(q => q.quarter);
+  if (curQ !== 'FY' && !QMAP[curQ]) curQ = qs[qs.length - 1];
+  let h = '<div class="tabs">';
+  qs.forEach(q => {
+    const m = QMAP[q].meta, t = qTot(q);
+    h += `<button class="tab${curQ === q ? ' ac' : ''}" data-q="${esc(q)}"><b>${esc(q)}</b><span>${esc(String(m.label).replace(/^Q\d\s*·\s*/, ''))} · ${t.has ? pfmt(pct(t.ach, t.plan)) + ' achieved' : 'achieved not entered'}</span></button>`;
   });
-  return {start:mn||node.start,finish:mx||node.finish};
+  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>FY 2026-27 · all signed quarters</span></button></div>`;
+  h += curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
+  $('app').innerHTML = h;
+  updateSave();
 }
-function isOverdue(id){return !isDone(id)&&toDate(sched(id).finish)<TODAY;}
-function projFinish(){let mx=BASE_FINISH;SHIFTABLE.forEach(n=>{const f=sched(n.id).finish;if(f>mx)mx=f;});return mx;}
 
-/* ---------- cascade engine (client) ---------- */
-function computeAndApplyRevisions(items,by,type){
-  // items: [{id,newStart,newFinish,note}]
-  const updates=[],revs=[];let totShift=0,totCasc=0;
-  items.forEach(it=>{
-    const cur=sched(it.id),oldStart=cur.start;
-    const shift=db(toDate(cur.finish),toDate(it.newFinish));
-    T.schedule[it.id]={start:it.newStart,finish:it.newFinish};
-    updates.push({taskId:it.id,start:it.newStart,finish:it.newFinish});
-    let cascaded=0;
-    if(type!=='import'&&shift!==0){
-      SHIFTABLE.forEach(n=>{
-        if(n.id===it.id||isDone(n.id))return;
-        const s=sched(n.id);
-        if(s.start>oldStart||(s.start===oldStart&&n.id>it.id)){
-          T.schedule[n.id]={start:addDays(s.start,shift),finish:addDays(s.finish,shift)};
-          updates.push({taskId:n.id,start:T.schedule[n.id].start,finish:T.schedule[n.id].finish});
-          cascaded++;
-        }
-      });
-    }
-    const rev={no:T.revisions.length+1,date:TODAY_ISO,taskId:it.id,taskName:BYID[it.id].name,
-      oldStart:cur.start,oldFinish:cur.finish,newStart:it.newStart,newFinish:it.newFinish,
-      shiftDays:shift,cascaded,by:by||'',type:type||'revise',note:it.note||''};
-    T.revisions.push(rev);revs.push(rev);
-    totShift=shift;totCasc=cascaded;
+function kpis(t, extra) {
+  const p = pct(t.ach, t.plan), pace = paceOf(t);
+  const gap = t.plan - t.ach;
+  return `<div class="kgrid">
+    <div class="kc"><div class="kl">Signed-off plan</div><div class="kv">${cr(t.plan)}</div><div class="ks">${inr(t.plan)}</div></div>
+    <div class="kc"><div class="kl">Achieved</div><div class="kv" style="color:var(--blu)">${t.has ? cr(t.ach) : '—'}</div><div class="ks">${t.has ? inr(t.ach) : 'Nothing entered yet'}</div></div>
+    <div class="kc"><div class="kl">Achieved of full plan</div><div class="kv ${cls(pace)}">${t.has ? pfmt(p) : '—'}</div><div class="ks">${t.has && t.rep < t.plan - 1 ? `Against plan of the periods reported (${cr(t.rep)}): <b>${pfmt(pace)}</b>` : 'As in the signed sheet: achieved ÷ planned'}</div></div>
+    <div class="kc"><div class="kl">Gap to plan</div><div class="kv ${t.has ? (gap > 0 ? 'bad' : 'good') : 'mut'}">${t.has ? cr(Math.abs(gap)) : '—'}</div><div class="ks">${t.has ? (gap > 0 ? 'Still to achieve' : 'Ahead of plan') : ''}</div></div>
+    ${extra}</div>`;
+}
+
+function renderQ(q) {
+  const Q = QMAP[q], m = Q.meta, t = qTot(q), months = Q.months;
+  const hasQ = Q.projects.some(P => P.buildings.some(B => 'Q' in B.plan || 'Q' in B.ach));
+  const cols = hasQ ? months.concat(['Q']) : months;
+  const entry = canEnter(q);
+  const signed = m.signedOn ? `<span class="chip ok">Signed off ${esc(dlabel(m.signedOn))}${m.signedBy ? ' · ' + esc(m.signedBy) : ''}</span>` : '<span class="chip warn">Draft — not signed off</span>';
+  const locked = String(m.actualsLocked).toUpperCase() === 'Y' ? '<span class="chip neu">Achieved locked</span>' : '<span class="chip warn">Achieved open for entry</span>';
+  const reportedM = months.filter(mm => Q.projects.some(P => P.buildings.some(B => mm in B.ach))).length;
+  let h = `<div class="qnote">${signed} ${locked} <b style="margin-left:6px">${esc(m.label)}</b>${m.note ? '<br>' + esc(m.note) : ''}</div>`;
+  h += kpis(t, `<div class="kc"><div class="kl">Months reported</div><div class="kv">${reportedM} / ${months.length}</div><div class="ks">${Q.projects.length} projects · ${Q.projects.reduce((s, P) => s + P.buildings.length, 0)} building lines</div></div>`);
+
+  // month-wise table + project bars
+  h += '<div class="tc"><div><div class="stitle">Month-wise</div><div class="box scroll"><table><thead><tr><th>Month</th><th>Planned</th><th>Achieved</th><th>Gap</th><th>% of plan</th></tr></thead><tbody>';
+  cols.forEach(mm => {
+    let pl = 0, ac = 0, has = false;
+    Q.projects.forEach(P => P.buildings.forEach(B => { pl += B.plan[mm] || 0; if (mm in B.ach) { ac += B.ach[mm]; has = true; } }));
+    if (!pl && !has) return;
+    const p = has && pl > 0 ? pct(ac, pl) : null;
+    h += `<tr><td>${esc(mlabel(mm))}</td><td>${inr(pl)}</td><td>${has ? inr(ac) : '<span class="mut">—</span>'}</td><td>${has ? `<span class="${pl - ac > 0 ? 'bad' : 'good'}">${inr(Math.abs(pl - ac))}${pl - ac > 0 ? ' short' : ' ahead'}</span>` : '<span class="mut">—</span>'}</td><td class="${cls(p)}">${pfmt(p)}</td></tr>`;
   });
-  // dedupe updates keeping the last value per taskId
-  const map={};updates.forEach(u=>map[u.taskId]=u);
-  dataPost({action:'applyRevisionBatch',towerId:TW.id,updates:Object.values(map),revisions:revs}).catch(writeErr);
-  return {shift:totShift,cascaded:totCasc,count:revs.length};
-}
-
-/* ---------- progress math ---------- */
-function physicalPct(){return TOTAL_DUR?LEAVES.reduce((s,n)=>s+(isDone(n.id)?n.duration:0),0)/TOTAL_DUR*100:0;}
-function pctAt(date,useCurrent){
-  return TOTAL_DUR?LEAVES.reduce((s,n)=>{
-    const d=useCurrent?sched(n.id):n;const st=toDate(d.start),f=toDate(d.finish);
-    let p=n.duration===0?(date>=st?1:0):(date>=f?1:date<=st?0:(date-st)/(f-st));
-    return s+p*n.duration;
-  },0)/TOTAL_DUR*100:0;
-}
-function actualPctAt(date){
-  return TOTAL_DUR?LEAVES.reduce((s,n)=>{
-    const st=stat(n.id);
-    return s+((st.state==='completed'&&(st.at||TODAY_ISO)<=iso(date))?n.duration:0);
-  },0)/TOTAL_DUR*100:0;
-}
-
-/* ================= LOGIN ================= */
-const roleColors={admin:'#C4571A',ceo:'#1B3A6B',pm:'#2F8F5B'};
-const roleNames={admin:'Admin',ceo:'CEO / Viewer',pm:'Project Manager'};
-function renderLogin(){
-  const box=document.getElementById('loginUsers');box.innerHTML='';
-  DB.users.forEach(u=>{
-    const b=document.createElement('button');b.className='user-btn';
-    const extra=u.role==='pm'&&u.projectId?' · '+projName(u.projectId):'';
-    b.innerHTML='<span class="avatar" style="background:'+(roleColors[u.role]||'#666')+'">'+u.name.slice(0,2).toUpperCase()+'</span><span><div class="uname">'+u.name+'</div><div class="urole">'+roleNames[u.role]+extra+'</div></span>';
-    b.onclick=()=>{pendingUser=u;box.classList.add('hidden');document.getElementById('pinBox').classList.remove('hidden');document.getElementById('pinLabel').textContent='PIN for '+u.name;document.getElementById('pinInput').value='';document.getElementById('loginErr').textContent='';document.getElementById('pinInput').focus();};
-    box.appendChild(b);
+  h += `</tbody><tfoot><tr><td>Quarter</td><td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '—'}</td><td>${t.has ? inr(Math.abs(t.plan - t.ach)) + (t.plan > t.ach ? ' short' : ' ahead') : '—'}</td><td>${t.has ? pfmt(pct(t.ach, t.plan)) : '—'}</td></tr></tfoot></table></div>`;
+  if (Q.projects.some(P => P.buildings.some(B => 'Q' in B.ach && Object.keys(B.plan).some(k => k !== 'Q')))) h += '<div class="fnote" style="margin-top:6px">Some achieved figures were signed for the whole quarter only, so they appear on the “Whole quarter” line rather than in a month.</div>';
+  h += '</div>';
+  h += '<div><div class="stitle">Quarters at a glance</div><div class="box pad"><div class="lg"><span><i style="background:var(--plan)"></i>Planned</span><span><i style="background:var(--ach)"></i>Achieved</span></div><div class="qb">';
+  const mx = Math.max(...DATA.quarters.map(x => qTot(x.quarter).plan), 1);
+  DATA.quarters.forEach(x => {
+    const tt = qTot(x.quarter);
+    h += `<b>${esc(x.quarter)}</b><div><div class="t"><i style="width:${tt.plan / mx * 100}%;background:var(--plan)"></i></div><div class="t"><i style="width:${tt.ach / mx * 100}%;background:var(--ach)"></i></div></div><span>${cr(tt.plan)}<br><span class="${cls(pct(tt.ach, tt.plan))}">${tt.has ? pfmt(pct(tt.ach, tt.plan)) : 'not entered'}</span></span>`;
   });
-}
-document.getElementById('pinBack').onclick=()=>{pendingUser=null;document.getElementById('pinBox').classList.add('hidden');document.getElementById('loginUsers').classList.remove('hidden');};
-async function tryLogin(){
-  if(!pendingUser)return;
-  if(document.getElementById('pinInput').value!==String(pendingUser.pin)){document.getElementById('loginErr').textContent='Wrong PIN — try again.';return;}
-  currentUser=pendingUser;
-  document.getElementById('loginScreen').classList.add('hidden');
-  document.getElementById('app').classList.remove('hidden');
-  buildTabs();
-  const vis=visibleTowers();
-  renderTowerSelect();
-  if(vis.length){await setTower(vis[0].id);renderAll();}
-  else{
-    document.getElementById('headerSub').textContent=currentUser.role==='pm'?'No towers in your assigned project yet — ask Admin.':'No towers yet — create one in the Projects tab.';
-    if(currentUser.role==='admin'){renderUsers();renderProjects();}
-  }
-}
-document.getElementById('pinGo').onclick=tryLogin;
-document.getElementById('pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin();});
-document.getElementById('roleChip').onclick=()=>{
-  currentUser=null;pendingUser=null;
-  document.getElementById('app').classList.add('hidden');
-  document.getElementById('loginScreen').classList.remove('hidden');
-  document.getElementById('pinBox').classList.add('hidden');
-  document.getElementById('loginUsers').classList.remove('hidden');
-  renderLogin();
-};
+  h += '</div></div></div></div>';
 
-/* ================= TOWER SELECTOR ================= */
-function renderTowerSelect(){
-  const sel=document.getElementById('projSelect');sel.innerHTML='';
-  const vis=visibleTowers();
-  const byProj={};vis.forEach(t=>{(byProj[t.projectId]=byProj[t.projectId]||[]).push(t);});
-  Object.entries(byProj).forEach(([pid,tws])=>{
-    const g=document.createElement('optgroup');g.label=projName(pid);
-    tws.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;if(TW&&t.id===TW.id)o.selected=true;g.appendChild(o);});
-    sel.appendChild(g);
+  // project table
+  h += `<div class="stitle">Project-wise <span class="fnote">Click a project for buildings${entry ? ' · enter achieved cost per building and month' : ''} · bar colour: green ≥${GOOD_PCT}%, amber ≥${WARN_PCT}%, red below (of plan for reported periods)</span></div>`;
+  h += '<div class="box scroll"><table><thead><tr><th>Project</th><th>Planned</th><th>Achieved</th><th>% of plan</th><th>Gap</th><th style="text-align:left">Progress</th><th>Status</th></tr></thead><tbody>';
+  Q.projects.forEach(P => {
+    const pt = pTot(P), pace = paceOf(pt), isOpen = !!open[q + '|' + P.name];
+    h += `<tr class="pj${isOpen ? ' open' : ''}" data-p="${esc(P.name)}"><td><span class="car">▸</span>${esc(P.name)}</td><td>${inr(pt.plan)}</td><td>${pt.has ? inr(pt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(pace)}">${pt.has ? pfmt(pct(pt.ach, pt.plan)) : '—'}</td><td>${pt.has ? `<span class="${pt.plan - pt.ach > 0 ? 'bad' : 'good'}">${inr(Math.abs(pt.plan - pt.ach))}</span>` : '<span class="mut">—</span>'}</td>
+      <td style="text-align:left"><div class="bar"><i style="width:${Math.min(100, pt.plan ? pt.ach / pt.plan * 100 : 0)}%;background:${barCol(pace)}"></i>${pt.has && pt.rep < pt.plan - 1 ? `<u style="left:${Math.min(100, pt.rep / pt.plan * 100)}%" title="Plan for the periods reported"></u>` : ''}</div></td><td class="${cls(pace)}">${statusTxt(pace)}</td></tr>`;
+    if (isOpen) h += `<tr class="sub"><td colspan="7">${buildingTable(q, P, cols, entry)}</td></tr>`;
   });
-  if(!vis.length){const o=document.createElement('option');o.textContent='— no towers available —';sel.appendChild(o);}
-  sel.onchange=async()=>{await setTower(sel.value);renderAll();};
+  h += `</tbody><tfoot><tr><td>Total</td><td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '—'}</td><td>${t.has ? pfmt(pct(t.ach, t.plan)) : '—'}</td><td>${t.has ? inr(Math.abs(t.plan - t.ach)) : '—'}</td><td></td><td></td></tr></tfoot></table></div>`;
+  return h;
 }
 
-/* ================= TABS ================= */
-const TABSETS={
-  ceo:[['dashboard','Dashboard'],['gantt','Bar Chart'],['revisions','Revisions']],
-  admin:[['dashboard','Dashboard'],['gantt','Bar Chart'],['revise','Revise Dates'],['data','Import / Export'],['projects','Projects'],['users','Users'],['revisions','Revisions']],
-  pm:[['mytasks','My Tasks'],['gantt','Bar Chart'],['revisions','Revisions']]
-};
-function buildTabs(){
-  const bar=document.getElementById('tabBar');bar.innerHTML='';
-  const tabs=TABSETS[currentUser.role];
-  tabs.forEach(([id,label],i)=>{
-    const b=document.createElement('button');b.className='tab-btn'+(i===0?' active':'');b.textContent=label;b.dataset.tab=id;
-    b.onclick=()=>switchTab(id);bar.appendChild(b);
-  });
-  document.getElementById('roleChip').textContent=currentUser.name+' · sign out';
-  switchTab(tabs[0][0]);
-}
-function switchTab(tab){
-  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
-  document.querySelectorAll('.tabpage').forEach(p=>p.classList.add('hidden'));
-  const el=document.getElementById('tab-'+tab);if(el)el.classList.remove('hidden');
-}
-
-/* ================= DASHBOARD ================= */
-let scurveChart=null;
-function renderDashboard(){
-  const phys=physicalPct(),base=pctAt(TODAY,false);
-  document.getElementById('kPhys').textContent=phys.toFixed(1)+'%';
-  document.getElementById('kBase').textContent=base.toFixed(1)+'%';
-  document.getElementById('kBaseSub').textContent='as of '+fmtD(TODAY_ISO);
-  const projDays=Math.max(1,db(toDate(BASE_START),toDate(BASE_FINISH)));
-  const gapDays=Math.round((phys-base)/100*projDays);
-  const vb=document.getElementById('kVarBox'),vv=document.getElementById('kVar');
-  vb.classList.remove('behind','ahead');
-  if(gapDays<0){vb.classList.add('behind');vv.textContent=Math.abs(gapDays)+' d behind';}
-  else if(gapDays>0){vb.classList.add('ahead');vv.textContent=gapDays+' d ahead';}
-  else vv.textContent='On plan';
-
-  const pf=projFinish(),slip=db(toDate(BASE_FINISH),toDate(pf));
-  document.getElementById('kFin').textContent=fmtD(pf);
-  const fb=document.getElementById('kFinBox');fb.classList.remove('behind','ahead','neutral');
-  fb.classList.add(slip>0?'behind':slip<0?'ahead':'neutral');
-  document.getElementById('kFinSub').textContent=slip===0?'matches baseline '+fmtD(BASE_FINISH):(slip>0?'+':'')+slip+' days vs baseline '+fmtD(BASE_FINISH);
-
-  document.getElementById('kRev').textContent=T.revisions.length;
-  const net=T.revisions.reduce((s,r)=>s+r.shiftDays,0);
-  document.getElementById('kRevSub').textContent='net '+(net>=0?'+':'')+net+' days shifted';
-  const over=LEAVES.filter(n=>isOverdue(n.id));
-  document.getElementById('kOver').textContent=over.length;
-  const flagged=LEAVES.filter(n=>stat(n.id).state==='not-done');
-  document.getElementById('kFlag').textContent=flagged.length;
-  const msRisk=MILES.filter(m=>sched(m.id).finish>m.finish);
-  document.getElementById('kMile').textContent=msRisk.length;
-
-  document.getElementById('mainFill').style.width=phys.toFixed(1)+'%';
-  document.getElementById('mainTxt').textContent=phys.toFixed(1)+'% complete ('+LEAVES.filter(n=>isDone(n.id)).length+' of '+LEAVES.length+' activities)';
-  document.getElementById('taskCountTag').textContent=LEAVES.length+' activities';
-  document.getElementById('headerSub').textContent=projName(TW.projectId)+' · '+TW.name+' · '+phys.toFixed(1)+'% done · '+T.revisions.length+' revisions · projected finish '+fmtD(pf);
-
-  renderSCurve();renderInsights(over,flagged,msRisk,slip);renderReasonBars(flagged);renderVarTable();renderMiles();
-}
-
-function renderReasonBars(flagged){
-  const el=document.getElementById('reasonBars');el.innerHTML='';
-  const counts={};
-  flagged.forEach(n=>{const r=stat(n.id).reason||'Unspecified';counts[r]=(counts[r]||0)+1;});
-  if(!Object.keys(counts).length){el.innerHTML='<p class="note">No "Not done" flags yet on this tower. When the PM flags activities with a reason, the pattern appears here — after a few weeks it tells you whether the real problem is labour, material, approvals or money.</p>';return;}
-  const colors={'Labour shortage':'#C4571A','Rain / weather':'#2E5FA3','Legal / approval':'#8B5CF6','Material shortage':'#E8A33D','Design / drawing':'#2F8F5B','Payment / finance':'#C43A3A','Other':'#6B7280','Unspecified':'#B8C2D4'};
-  const maxV=Math.max(...Object.values(counts));
-  Object.entries(counts).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{
-    const row=document.createElement('div');row.className='reason-bar-row';
-    row.innerHTML='<span class="rlabel">'+k+'</span><div class="reason-bar-track"><div class="reason-bar-fill" style="width:'+(v/maxV*100)+'%;background:'+(colors[k]||'#999')+'"></div></div><span class="rval">'+v+'</span>';
-    el.appendChild(row);
-  });
-}
-
-function renderSCurve(){
-  const start=toDate(BASE_START);let end=toDate(projFinish());if(toDate(BASE_FINISH)>end)end=toDate(BASE_FINISH);
-  const months=[];let c=new Date(start.getFullYear(),start.getMonth(),1);const e=new Date(end.getFullYear(),end.getMonth(),1);
-  while(c<=e){months.push(new Date(c));c=new Date(c.getFullYear(),c.getMonth()+1,1);}
-  const labels=months.map(m=>m.toLocaleDateString('en-GB',{month:'short',year:'2-digit'}));
-  const mEnds=months.map(m=>new Date(m.getFullYear(),m.getMonth()+1,0));
-  const basePlan=mEnds.map(d=>pctAt(d,false));
-  const curPlan=mEnds.map(d=>pctAt(d,true));
-  const actual=mEnds.map(d=>d>TODAY?null:actualPctAt(d));
-  const ctx=document.getElementById('scurve').getContext('2d');
-  if(scurveChart)scurveChart.destroy();
-  scurveChart=new Chart(ctx,{type:'line',data:{labels,datasets:[
-    {label:'Baseline',data:basePlan,borderColor:'#9AA6B8',borderDash:[5,4],fill:false,tension:.25,pointRadius:0,borderWidth:2},
-    {label:'Revised plan',data:curPlan,borderColor:'#2E5FA3',backgroundColor:'rgba(46,95,163,.07)',fill:true,tension:.25,pointRadius:0,borderWidth:2},
-    {label:'Actual',data:actual,borderColor:'#C4571A',backgroundColor:'rgba(196,87,26,.12)',fill:true,tension:.25,pointRadius:0,borderWidth:2,spanGaps:false}
-  ]},options:{responsive:true,maintainAspectRatio:false,
-    plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},
-    scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%',font:{size:9}}},x:{ticks:{font:{size:8},maxRotation:60,minRotation:60}}}}});
-}
-
-function renderInsights(over,flagged,msRisk,slip){
-  const box=document.getElementById('insightsBox');box.innerHTML='';
-  const add=h=>{const d=document.createElement('div');d.className='insight';d.innerHTML=h;box.appendChild(d);};
-  const phases=T.tree[0].children.map(p=>{
-    const ls=flatten([p]).filter(n=>n.isLeaf&&!n.milestone);
-    const v=ls.reduce((s,n)=>s+Math.max(0,varDays(n.id)),0);
-    return {name:p.name,v};
-  });
-  const worst=phases.slice().sort((a,b)=>b.v-a.v)[0];
-  if(worst&&worst.v>0)add('<b>'+worst.name+'</b> carries the most slippage — <b>'+worst.v+' activity-days</b> of accumulated variance from baseline. Focus recovery crews here first.');
-  if(slip>0)add('The revised plan pushes handover to <b>'+fmtD(projFinish())+'</b> — <b>'+slip+' days beyond</b> the baseline of '+fmtD(BASE_FINISH)+'. Every future revision cascades further into the final milestone.');
-  else add('Projected finish still holds the baseline handover of <b>'+fmtD(BASE_FINISH)+'</b>. Protect this by revising dates only when unavoidable — each cascade eats the completion buffer.');
-  if(over.length)add('<b>'+over.length+' activities</b> are past their revised finish date and not confirmed complete. Either the site is ahead of reporting (PM must confirm) or the plan needs an honest revision — both are worse when left ambiguous.');
-  if(flagged.length){
-    add('<b>'+flagged.length+' activities flagged "Not done"</b> by the PM are waiting on a management decision — these are explicit escalations, not passive delays.');
-    const rc={};flagged.forEach(n=>{const r=stat(n.id).reason||'Unspecified';rc[r]=(rc[r]||0)+1;});
-    const dom=Object.entries(rc).sort((a,b)=>b[1]-a[1])[0];
-    if(dom&&dom[1]>=2)add('Dominant root cause right now: <b>'+dom[0]+'</b> ('+dom[1]+' of '+flagged.length+' flags). If this holds for 2–3 weeks, the fix is structural — a manpower contract, advance material ordering, or a payment release — not activity-level chasing.');
-  }
-  if(msRisk.length){const nx=msRisk.slice().sort((a,b)=>sched(a.id).finish<sched(b.id).finish?-1:1)[0];add('<b>'+msRisk.length+' payment milestones</b> have moved beyond their baseline dates — nearest at risk: <b>'+nx.name+'</b>, now '+fmtD(sched(nx.id).finish)+' (baseline '+fmtD(nx.finish)+'). This directly defers collection.');}
-  const counts={};T.revisions.forEach(r=>{if(r.taskId)counts[r.taskId]=(counts[r.taskId]||0)+1;});
-  const hot=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
-  if(hot&&hot[1]>=2&&BYID[hot[0]])add('<b>'+BYID[hot[0]].name+'</b> has been revised <b>'+hot[1]+' times</b> — repeated re-dating of the same activity usually signals an unresolved root cause (labour, drawing, or payment), not a scheduling problem.');
-  if(!T.revisions.length&&!over.length&&!flagged.length)add('No revisions, overdue items or flags yet on this tower. As soon as the PM starts confirming and Admin logs revisions, this panel turns into the project&#39;s early-warning system.');
-}
-
-function renderVarTable(){
-  const tb=document.getElementById('varTable');tb.innerHTML='';
-  const rows=LEAVES.map(n=>({n,v:varDays(n.id),r:revCount(n.id)})).filter(x=>x.v!==0||x.r>0).sort((a,b)=>b.v-a.v).slice(0,12);
-  if(!rows.length){tb.innerHTML='<tr><td colspan="3" class="note">No variance yet — current plan matches baseline.</td></tr>';return;}
-  rows.forEach(x=>{tb.innerHTML+='<tr><td>'+x.n.name+'</td><td class="num">'+x.r+'</td><td class="num" style="color:'+(x.v>0?'var(--red)':'var(--green)')+'">'+(x.v>0?'+':'')+x.v+'</td></tr>';});
-}
-
-function renderMiles(){
-  const el=document.getElementById('mileList');el.innerHTML='';
-  if(!MILES.length){el.innerHTML='<p class="note">No milestone rows in this tower&#39;s schedule. Mark payment/structural checkpoints with Milestone = Y in the tower template to track them here.</p>';return;}
-  MILES.forEach(m=>{
-    const s=sched(m.id),moved=db(toDate(m.finish),toDate(s.finish)),st=stat(m.id);
-    const d=document.createElement('div');d.className='item'+(moved>0?' flagged':'');
-    d.innerHTML='<div><div class="tname">'+m.name+'</div><div class="tmeta">Current: '+fmtD(s.finish)+' · Baseline: '+fmtD(m.finish)+(moved!==0?' · <b style="color:'+(moved>0?'var(--red)':'var(--green)')+'">'+(moved>0?'+':'')+moved+'d</b>':'')+'</div></div><span class="badge '+(st.state==='completed'?'completed':moved>0?'revised':'pending')+'">'+(st.state==='completed'?'achieved':moved>0?'moved':'on plan')+'</span>';
-    el.appendChild(d);
-  });
-}
-
-/* ================= GANTT ================= */
-const openPhases=new Set();
-function quarters(a,b){
-  const out=[];let y=a.getFullYear(),q=Math.floor(a.getMonth()/3);
-  while(true){const s=new Date(y,q*3,1),e=new Date(y,q*3+3,0);out.push({label:'Q'+(q+1)+" '"+String(y).slice(2),s,e});if(e>=b)break;q++;if(q>3){q=0;y++;}}
-  return out;
-}
-function renderGantt(){
-  const inner=document.getElementById('ganttInner');inner.innerHTML='';
-  let mn=toDate(BASE_START),mx=toDate(BASE_FINISH);
-  SHIFTABLE.forEach(n=>{const s=sched(n.id);if(toDate(s.start)<mn)mn=toDate(s.start);if(toDate(s.finish)>mx)mx=toDate(s.finish);});
-  const qs=quarters(mn,mx);
-  const r0=qs[0].s,r1=qs[qs.length-1].e,total=r1-r0;
-  const px=d=>((d-r0)/total*100);
-  document.getElementById('ganttTag').textContent=qs.length+' quarters · '+LEAVES.length+' activities';
-
-  const head=document.createElement('div');head.className='g-head';
-  head.innerHTML='<div class="g-label-col">Activity</div>';
-  const time=document.createElement('div');time.className='g-time';
-  qs.forEach(q=>{const c=document.createElement('div');c.className='g-q';c.style.width=((q.e-q.s)/total*100)+'%';c.textContent=q.label;time.appendChild(c);});
-  head.appendChild(time);inner.appendChild(head);
-
-  function track(node,isPhase){
-    const t=document.createElement('div');t.className='g-track';
-    qs.slice(1).forEach(q=>{const g=document.createElement('div');g.className='g-grid';g.style.left=px(q.s)+'%';t.appendChild(g);});
-    if(TODAY>=r0&&TODAY<=r1){const tl=document.createElement('div');tl.className='g-today';tl.style.left=px(TODAY)+'%';t.appendChild(tl);}
-    const cur=isPhase?nodeSched(node):sched(node.id);
-    const bb=document.createElement('div');bb.className='g-bar base';
-    bb.style.left=px(toDate(node.start))+'%';bb.style.width=Math.max(.3,px(toDate(node.finish))-px(toDate(node.start)))+'%';t.appendChild(bb);
-    const cb=document.createElement('div');
-    if(!isPhase&&node.milestone){cb.className='g-bar cur-milestone';cb.style.left=px(toDate(cur.finish))+'%';}
-    else{
-      let cls='cur-pending';
-      if(!isPhase){const st=stat(node.id).state;cls=st==='completed'?'cur-completed':st==='not-done'?'cur-not-done':isOverdue(node.id)?'cur-overdue':'cur-pending';}
-      cb.className='g-bar '+cls;
-      cb.style.left=px(toDate(cur.start))+'%';cb.style.width=Math.max(.3,px(toDate(cur.finish))-px(toDate(cur.start)))+'%';
-    }
-    cb.title=node.name+'\nCurrent: '+fmtD(cur.start)+' → '+fmtD(cur.finish)+'\nBaseline: '+fmtD(node.start)+' → '+fmtD(node.finish);
-    t.appendChild(cb);
-    return t;
-  }
-
-  T.tree[0].children.forEach(phase=>{
-    const row=document.createElement('div');row.className='g-row phase-row';
-    const ls=flatten([phase]).filter(n=>n.isLeaf);
-    const regs=ls.filter(n=>!n.milestone);
-    const done=regs.filter(n=>isDone(n.id)).length;
-    const pv=regs.reduce((s,n)=>s+Math.max(0,varDays(n.id)),0);
-    const name=document.createElement('div');name.className='g-name';
-    name.innerHTML='<span>'+(openPhases.has(phase.id)?'▼':'▶')+'</span> '+phase.name+' <span class="note">('+done+'/'+regs.length+')</span>'+(pv>0?'<span class="vtag late">+'+pv+'d</span>':'');
-    row.appendChild(name);row.appendChild(track(phase,true));
-    row.onclick=()=>{openPhases.has(phase.id)?openPhases.delete(phase.id):openPhases.add(phase.id);renderGantt();};
-    inner.appendChild(row);
-    if(openPhases.has(phase.id)){
-      ls.forEach(leaf=>{
-        const lr=document.createElement('div');lr.className='g-row leaf-row';
-        const v=leaf.milestone?0:varDays(leaf.id);
-        const nm=document.createElement('div');nm.className='g-name';
-        nm.innerHTML='<span style="font-size:10.5px">'+leaf.name+'</span>'+(v>0?'<span class="vtag late">+'+v+'d</span>':v<0?'<span class="vtag early">'+v+'d</span>':'');
-        lr.appendChild(nm);lr.appendChild(track(leaf,false));
-        inner.appendChild(lr);
-      });
-    }
-  });
-}
-document.getElementById('gExpand').onclick=()=>{T.tree[0].children.forEach(p=>openPhases.add(p.id));renderGantt();};
-document.getElementById('gCollapse').onclick=()=>{openPhases.clear();renderGantt();};
-
-/* ================= ADMIN: REVISE ================= */
-document.getElementById('revSearch').addEventListener('input',e=>{
-  const q=e.target.value.toLowerCase().trim();const box=document.getElementById('revResults');box.innerHTML='';
-  if(q.length<2)return;
-  SHIFTABLE.filter(n=>n.name.toLowerCase().includes(q)).slice(0,15).forEach(n=>{
-    const s=sched(n.id);
-    const d=document.createElement('div');d.className='item';
-    d.innerHTML='<div><div class="tname">'+n.name+'</div><div class="tmeta">Current: '+fmtD(s.start)+' → '+fmtD(s.finish)+' · Revisions: '+revCount(n.id)+' · Variance: '+varDays(n.id)+'d</div></div><button class="btn primary">Revise</button>';
-    d.querySelector('button').onclick=()=>openReviseForm(n.id);
-    box.appendChild(d);
-  });
-});
-function openReviseForm(id){
-  reviseTarget=id;const n=BYID[id],s=sched(id);
-  document.getElementById('revFormCard').classList.remove('hidden');
-  document.getElementById('revFormTitle').textContent=n.name;
-  document.getElementById('revFormMeta').innerHTML='Baseline: '+fmtD(n.start)+' → '+fmtD(n.finish)+' &nbsp;·&nbsp; Current: <b>'+fmtD(s.start)+' → '+fmtD(s.finish)+'</b> &nbsp;·&nbsp; Revised '+revCount(id)+' time(s), variance '+varDays(id)+'d';
-  document.getElementById('revNewStart').value=s.start;
-  document.getElementById('revNewFinish').value=s.finish;
-  document.getElementById('revNote').value='';
-  updateRevPreview();
-  document.getElementById('revFormCard').scrollIntoView({behavior:'smooth'});
-}
-function updateRevPreview(){
-  if(!reviseTarget)return;
-  const s=sched(reviseTarget),nf=document.getElementById('revNewFinish').value;
-  if(!nf){document.getElementById('revPreview').textContent='';return;}
-  const shift=db(toDate(s.finish),toDate(nf));
-  const oldStart=s.start;
-  const affected=shift===0?0:SHIFTABLE.filter(n=>n.id!==reviseTarget&&!isDone(n.id)&&(sched(n.id).start>oldStart||(sched(n.id).start===oldStart&&n.id>reviseTarget))).length;
-  document.getElementById('revPreview').innerHTML=shift===0?'Finish unchanged — no cascade, only this activity&#39;s dates will update.':'Finish moves <b>'+(shift>0?'+':'')+shift+' days</b> → this will cascade the same shift to <b>'+affected+' downstream activities</b> (completed ones are locked). Projected finish will move accordingly.';
-}
-document.getElementById('revNewFinish').addEventListener('input',updateRevPreview);
-document.getElementById('revCancel').onclick=()=>{reviseTarget=null;document.getElementById('revFormCard').classList.add('hidden');};
-document.getElementById('revApply').onclick=()=>{
-  if(!reviseTarget)return;
-  const ns=document.getElementById('revNewStart').value,nf=document.getElementById('revNewFinish').value;
-  if(!ns||!nf||nf<ns){alert('Enter a valid start and finish (finish on or after start).');return;}
-  const res=computeAndApplyRevisions([{id:reviseTarget,newStart:ns,newFinish:nf,note:document.getElementById('revNote').value}],currentUser.name,'revise');
-  alert('Revision #'+T.revisions.length+' applied on '+TW.name+'.\nShift: '+(res.shift>0?'+':'')+res.shift+' days · Cascaded to '+res.cascaded+' activities.\nNew projected finish: '+fmtD(projFinish()));
-  reviseTarget=null;document.getElementById('revFormCard').classList.add('hidden');
-  document.getElementById('revSearch').value='';document.getElementById('revResults').innerHTML='';
-  renderAll();
-};
-
-/* ================= PM ================= */
-const REASONS=['Labour shortage','Rain / weather','Legal / approval','Material shortage','Design / drawing','Payment / finance','Other'];
-function setStatusLocalAndSave(taskId,rec){
-  if(rec)T.status[taskId]=rec;else delete T.status[taskId];
-  dataPost({action:'setStatus',towerId:TW.id,taskId,state:rec?rec.state:'pending',reason:rec?rec.reason:'',by:rec?rec.by:'',at:rec?rec.at:''}).catch(writeErr);
-}
-function pmItem(n,cls){
-  const s=sched(n.id),st=stat(n.id);
-  const d=document.createElement('div');d.className='item'+(cls||'');
-  let meta=fmtD(s.start)+' → '+fmtD(s.finish);
-  if(isOverdue(n.id))meta+=' · <b style="color:var(--red)">'+db(toDate(s.finish),TODAY)+'d overdue</b>';
-  if(st.state!=='pending')meta+=' · '+st.state+' by '+(st.by||'')+' on '+fmtD(st.at||TODAY_ISO);
-  if(st.reason)meta+=' · <b style="color:var(--orange)">'+st.reason+'</b>';
-  d.innerHTML='<div style="flex:1"><div class="tname">'+n.name+'</div><div class="tmeta">'+meta+'</div></div>';
-  const btns=document.createElement('div');btns.className='btn-row';
-  if(st.state==='pending'){
-    const bY=document.createElement('button');bY.className='btn good';bY.textContent='✓ Completed';
-    bY.onclick=()=>{setStatusLocalAndSave(n.id,{state:'completed',by:currentUser.name,at:TODAY_ISO});renderAll();};
-    const bN=document.createElement('button');bN.className='btn bad';bN.textContent='✗ Not done';
-    bN.onclick=()=>{
-      btns.innerHTML='';
-      const pick=document.createElement('div');pick.className='reason-pick';
-      const sel=document.createElement('select');
-      REASONS.forEach(r=>{const o=document.createElement('option');o.value=r;o.textContent=r;sel.appendChild(o);});
-      const ok=document.createElement('button');ok.className='btn bad';ok.textContent='Flag';
-      ok.onclick=()=>{setStatusLocalAndSave(n.id,{state:'not-done',by:currentUser.name,at:TODAY_ISO,reason:sel.value});renderAll();};
-      const cx=document.createElement('button');cx.className='btn';cx.textContent='Cancel';
-      cx.onclick=()=>renderAll();
-      pick.appendChild(sel);pick.appendChild(ok);pick.appendChild(cx);
-      btns.appendChild(pick);
-    };
-    btns.appendChild(bY);btns.appendChild(bN);
-  }else{
-    const badge=document.createElement('span');badge.className='badge '+st.state;badge.textContent=st.state.replace('-',' ');btns.appendChild(badge);
-    const undo=document.createElement('button');undo.className='btn';undo.textContent='Undo';
-    undo.onclick=()=>{setStatusLocalAndSave(n.id,null);renderAll();};btns.appendChild(undo);
-  }
-  d.appendChild(btns);
-  return d;
-}
-function renderPM(){
-  const over=LEAVES.filter(n=>isOverdue(n.id)).sort((a,b)=>sched(a.id).finish<sched(b.id).finish?-1:1);
-  document.getElementById('pmOverTag').textContent=over.length;
-  const oEl=document.getElementById('pmOverdue');oEl.innerHTML='';
-  if(!over.length)oEl.innerHTML='<p class="note">Nothing overdue — site matches the revised plan.</p>';
-  over.slice(0,40).forEach(n=>oEl.appendChild(pmItem(n,' overdue')));
-  const in7=addDays(TODAY_ISO,7);
-  const wk=LEAVES.filter(n=>{const s=sched(n.id);return !isDone(n.id)&&!isOverdue(n.id)&&s.start<=in7&&s.finish>=TODAY_ISO;}).sort((a,b)=>sched(a.id).start<sched(b.id).start?-1:1);
-  const wEl=document.getElementById('pmWeek');wEl.innerHTML='';
-  if(!wk.length)wEl.innerHTML='<p class="note">Nothing scheduled to run this week.</p>';
-  wk.slice(0,40).forEach(n=>wEl.appendChild(pmItem(n,'')));
-}
-document.getElementById('pmSearch').addEventListener('input',e=>{
-  const q=e.target.value.toLowerCase().trim();const box=document.getElementById('pmResults');box.innerHTML='';
-  if(q.length<2)return;
-  LEAVES.filter(n=>n.name.toLowerCase().includes(q)).slice(0,15).forEach(n=>box.appendChild(pmItem(n,'')));
-});
-
-/* ================= REVISION LOG ================= */
-function renderRevLog(){
-  document.getElementById('rlCount').textContent=T.revisions.length;
-  const net=T.revisions.reduce((s,r)=>s+r.shiftDays,0);
-  document.getElementById('rlDays').textContent=(net>=0?'+':'')+net;
-  const el=document.getElementById('revLog');el.innerHTML='';
-  if(!T.revisions.length){el.innerHTML='<p class="note">No revisions yet on this tower. The original baseline is untouched.</p>';return;}
-  T.revisions.slice().reverse().forEach(r=>{
-    const d=document.createElement('div');d.className='log-entry';
-    d.innerHTML='<div class="lhead">#'+r.no+' · '+r.taskName+'<span class="shiftpill '+(r.shiftDays>=0?'plus':'minus')+'">'+(r.shiftDays>0?'+':'')+r.shiftDays+'d</span></div>'+
-      '<div class="ldate">'+fmtD(r.date)+' · by '+(r.by||'—')+' · '+(r.type==='import'?'via import':r.type==='reset'?'full reset':'cascaded to '+r.cascaded+' activities')+'</div>'+
-      '<div style="font-size:11.5px;color:#3A4A63">'+(r.oldStart?fmtD(r.oldStart)+' → '+fmtD(r.oldFinish)+' &nbsp;⇒&nbsp; ':'')+'<b>'+fmtD(r.newStart)+' → '+fmtD(r.newFinish)+'</b>'+(r.note?' · '+r.note:'')+'</div>';
-    el.appendChild(d);
-  });
-}
-
-/* ================= DATA: EXPORT / IMPORT ================= */
-function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-function download(name,content){
-  try{
-    const blob=new Blob(["\uFEFF"+content],{type:'text/csv;charset=utf-8'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
-    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},400);
-  }catch(e){}
-  if(window.self!==window.top)showCsv(name,content); // sandboxed previews block downloads — show copyable text
-}
-function showCsv(name,content){
-  document.getElementById('csvTitle').textContent=name;
-  document.getElementById('csvText').value=content;
-  document.getElementById('csvModal').classList.remove('hidden');
-}
-document.getElementById('csvClose').onclick=()=>document.getElementById('csvModal').classList.add('hidden');
-document.getElementById('csvCopy').onclick=async()=>{
-  const ta=document.getElementById('csvText');ta.focus();ta.select();
-  try{await navigator.clipboard.writeText(ta.value);}catch(e){try{document.execCommand('copy');}catch(e2){}}
-  const b=document.getElementById('csvCopy');b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy all',1500);
-};
-document.getElementById('expSchedule').onclick=()=>{
-  let rows=[['TaskID','Activity','Type','BaselineStart','BaselineFinish','CurrentStart','CurrentFinish','Revisions','VarianceDays','Status','DelayReason','MarkedBy','MarkedOn']];
-  SHIFTABLE.forEach(n=>{
-    const s=sched(n.id),st=stat(n.id);
-    rows.push([n.id,n.name,n.milestone?'Milestone':'Activity',n.start,n.finish,s.start,s.finish,revCount(n.id),varDays(n.id),st.state,st.reason||'',st.by||'',st.at||'']);
-  });
-  download(slug(TW.name)+'_Schedule_Rev'+T.revisions.length+'_'+TODAY_ISO+'.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'));
-};
-document.getElementById('expRevisions').onclick=()=>{
-  let rows=[['RevNo','Date','TaskID','Activity','OldStart','OldFinish','NewStart','NewFinish','ShiftDays','CascadedTasks','By','Type','Note']];
-  T.revisions.forEach(r=>rows.push([r.no,r.date,r.taskId,r.taskName,r.oldStart,r.oldFinish,r.newStart,r.newFinish,r.shiftDays,r.cascaded,r.by,r.type,r.note]));
-  download(slug(TW.name)+'_RevisionLog_'+TODAY_ISO+'.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'));
-};
-document.getElementById('expTemplate').onclick=()=>{
-  let rows=[['TaskID','Activity','CurrentStart','CurrentFinish','NewStart','NewFinish']];
-  SHIFTABLE.forEach(n=>{const s=sched(n.id);rows.push([n.id,n.name,s.start,s.finish,'','']);});
-  download(slug(TW.name)+'_ImportTemplate_'+TODAY_ISO+'.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'));
-};
-function parseCSVLine(line){
-  const out=[];let cur='',inQ=false;
-  for(let i=0;i<line.length;i++){const ch=line[i];
-    if(inQ){if(ch==='"'){if(line[i+1]==='"'){cur+='"';i++;}else inQ=false;}else cur+=ch;}
-    else{if(ch==='"')inQ=true;else if(ch===','){out.push(cur);cur='';}else cur+=ch;}
-  }
-  out.push(cur);return out;
-}
-function processImportCsv(text){
-  {
-    const lines=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
-    const head=parseCSVLine(lines[0]).map(h=>h.trim());
-    const iId=head.indexOf('TaskID'),iNS=head.indexOf('NewStart'),iNF=head.indexOf('NewFinish');
-    if(iId<0||iNS<0||iNF<0){document.getElementById('impResult').innerHTML='<b style="color:var(--red)">Header not recognised.</b> Use the downloaded template — columns TaskID, NewStart, NewFinish are required.';return;}
-    let skipped=0,bad=0;const items=[];
-    for(let i=1;i<lines.length;i++){
-      const c=parseCSVLine(lines[i]);const id=(c[iId]||'').trim(),ns=(c[iNS]||'').trim(),nf=(c[iNF]||'').trim();
-      if(!id||!BYID[id]){if(id)bad++;continue;}
-      if(!ns&&!nf){skipped++;continue;}
-      const s=sched(id);
-      const start=ns||s.start,fin=nf||s.finish;
-      if(!okDate(start)||!okDate(fin)||fin<start){bad++;continue;}
-      if(start===s.start&&fin===s.finish){skipped++;continue;}
-      items.push({id,newStart:start,newFinish:fin,note:'Bulk import'});
-    }
-    if(items.length)computeAndApplyRevisions(items,currentUser.name,'import');
-    document.getElementById('impResult').innerHTML='<b>Import complete on '+TW.name+'.</b> '+items.length+' revisions applied · '+skipped+' rows unchanged · '+bad+' rows rejected (bad ID or date — use YYYY-MM-DD, and make sure the template was exported from this same tower). Each change is logged in the Revisions tab.';
-    document.getElementById('impPasteArea').value='';
-    renderAll();
-  }
-}
-document.getElementById('impFile').addEventListener('change',e=>{
-  const f=e.target.files[0];if(!f)return;
-  const reader=new FileReader();
-  reader.onload=()=>{processImportCsv(reader.result);e.target.value='';};
-  reader.readAsText(f);
-});
-document.getElementById('impPasteToggle').onclick=()=>document.getElementById('impPasteWrap').classList.toggle('hidden');
-document.getElementById('impPasteApply').onclick=()=>{
-  const t=document.getElementById('impPasteArea').value;
-  if(!t.trim()){document.getElementById('impResult').innerHTML='<b style="color:var(--red)">Paste the template rows first.</b>';return;}
-  processImportCsv(t);
-};
-document.getElementById('resetSchedule').onclick=()=>{
-  if(!confirm('Reset ALL revised dates of "'+TW.name+'" back to its original baseline? Revision history and PM statuses are kept.'))return;
-  T.schedule={};
-  T.revisions.push({no:T.revisions.length+1,date:TODAY_ISO,taskId:'',taskName:'FULL RESET — all dates restored to baseline',oldStart:'',oldFinish:'',newStart:BASE_START,newFinish:BASE_FINISH,shiftDays:0,cascaded:SHIFTABLE.length,by:currentUser.name,type:'reset',note:''});
-  dataPost({action:'resetTower',towerId:TW.id,start:BASE_START,finish:BASE_FINISH,count:SHIFTABLE.length,by:currentUser.name,date:TODAY_ISO}).catch(writeErr);
-  renderAll();
-};
-
-/* ================= ADMIN: PROJECTS & TOWERS ================= */
-document.getElementById('cpAdd').onclick=async()=>{
-  const name=document.getElementById('cpName').value.trim();
-  const msg=document.getElementById('cpMsg');
-  if(!name){msg.innerHTML='<b style="color:var(--red)">Enter a project name.</b>';return;}
-  msg.textContent='Creating…';
-  try{
-    const r=await dataPost({action:'createProject',name,date:TODAY_ISO});
-    DB.projects.push({id:r.id,name,createdAt:TODAY_ISO});
-    msg.innerHTML='<b style="color:var(--green)">'+name+' created.</b> Now add its towers below.';
-    document.getElementById('cpName').value='';
-    renderProjects();renderNuProject();
-  }catch(err){msg.innerHTML='<b style="color:var(--red)">Failed: '+err.message+'</b>';}
-};
-document.getElementById('npTemplate').onclick=()=>{
-  const rows=[
-    ['Level','Activity','Milestone','Start','Finish'],
-    ['1','Excavation','','2026-09-01','2026-09-30'],
-    ['1','RCC Substructure','','2026-10-01','2026-12-15'],
-    ['2','PCC Below Raft','','2026-10-01','2026-10-04'],
-    ['2','Raft Reinforcement & Casting','','2026-10-05','2026-10-20'],
-    ['2','Plinth Beam Casting','','2026-11-25','2026-12-15'],
-    ['2','15% - On Completion of Plinth','Y','2026-12-15','2026-12-15'],
-    ['1','RCC Superstructure','','2026-12-16','2027-08-30'],
-    ['2','1st Slab','','2026-12-16','2027-01-10']
-  ];
-  download('New_Tower_Schedule_Template.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'));
-};
-function buildTreeFromRows(name,rows,pid){
-  let seq=0;
-  const root={name,duration:0,start:null,finish:null,id:pid+'-T0000',children:[],milestone:false,isLeaf:false};
-  const stack=[{node:root,level:0}];const errors=[];
-  rows.forEach((r,idx)=>{
-    const line=idx+2;let lv=parseInt(r.level,10);
-    if(!r.name){errors.push('Row '+line+': Activity name missing.');return;}
-    if(isNaN(lv)||lv<1){errors.push('Row '+line+' ('+r.name+'): Level must be 1 or more.');return;}
-    if(!okDate(r.start)||!okDate(r.finish)){errors.push('Row '+line+' ('+r.name+'): dates must be YYYY-MM-DD.');return;}
-    if(r.finish<r.start){errors.push('Row '+line+' ('+r.name+'): finish is before start.');return;}
-    const prevLv=stack[stack.length-1].level;
-    if(lv>prevLv+1)lv=prevLv+1;
-    const ms=/^y/i.test(r.milestone||'');seq++;
-    const node={name:r.name,duration:ms?0:Math.max(1,db(toDate(r.start),toDate(r.finish))+1),
-      start:r.start,finish:r.finish,id:'T'+String(seq).padStart(4,'0'),children:[],milestone:ms,isLeaf:true};
-    while(stack.length&&stack[stack.length-1].level>=lv)stack.pop();
-    stack[stack.length-1].node.children.push(node);
-    stack.push({node,level:lv});
-  });
-  if(errors.length)return {errors};
-  const all=flatten([root]);
-  all.forEach(n=>{n.isLeaf=n.children.length===0;if(!n.isLeaf&&n.id!==root.id)n.milestone=false;});
-  const leaves=all.filter(n=>n.isLeaf&&!n.milestone);
-  if(!leaves.length)return {errors:['No activities found — the file needs at least one non-milestone row.']};
-  let mn=null,mx=null;
-  all.filter(n=>n.isLeaf).forEach(n=>{if(mn===null||n.start<mn)mn=n.start;if(mx===null||n.finish>mx)mx=n.finish;});
-  root.start=mn;root.finish=mx;root.duration=db(toDate(mn),toDate(mx))+1;
-  return {tree:[root],count:leaves.length,ms:all.filter(n=>n.milestone).length};
-}
-async function createTowerFromTree(projectId,name,tree,msg){
-  const taskRows=flattenTreeToRows(tree);
-  msg.textContent='Saving '+taskRows.length+' rows to the database…';
-  try{
-    const r=await dataPost({action:'createTower',projectId,name,tasks:taskRows,date:TODAY_ISO});
-    DB.towers.push({id:r.id,projectId,name,createdAt:TODAY_ISO});
-    msg.innerHTML='<b style="color:var(--green)">'+name+' created</b> under '+projName(projectId)+' — '+taskRows.length+' rows saved. Switched to it.';
-    renderTowerSelect();
-    await setTower(r.id);
-    renderAll();
-  }catch(err){msg.innerHTML='<b style="color:var(--red)">Failed to save: '+err.message+'</b>';}
-}
-async function processTowerCsv(text){
-  const projectId=document.getElementById('ntProject').value;
-  const name=document.getElementById('ntName').value.trim();
-  const msg=document.getElementById('npMsg');
-  if(!projectId){msg.innerHTML='<b style="color:var(--red)">Create/select a project first.</b>';return;}
-  if(!name){msg.innerHTML='<b style="color:var(--red)">Enter the tower name first.</b>';return;}
-  const lines=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
-  if(lines.length<2){msg.innerHTML='<b style="color:var(--red)">No schedule rows found.</b> Paste or upload the filled template (header + activity rows).';return;}
-  const head=parseCSVLine(lines[0]).map(h=>h.trim().toLowerCase());
-  const iL=head.indexOf('level'),iA=head.indexOf('activity'),iM=head.indexOf('milestone'),iS=head.indexOf('start'),iF=head.indexOf('finish');
-  if(iL<0||iA<0||iS<0||iF<0){msg.innerHTML='<b style="color:var(--red)">Header not recognised.</b> First line must be: Level,Activity,Milestone,Start,Finish';return;}
-  const rows=[];
-  for(let i=1;i<lines.length;i++){
-    const c=parseCSVLine(lines[i]);
-    rows.push({level:(c[iL]||'').trim(),name:(c[iA]||'').trim(),milestone:iM>=0?(c[iM]||'').trim():'',start:(c[iS]||'').trim(),finish:(c[iF]||'').trim()});
-  }
-  const res=buildTreeFromRows(name,rows,'x');
-  if(res.errors){msg.innerHTML='<b style="color:var(--red)">Could not create tower:</b><br>'+res.errors.slice(0,8).join('<br>')+(res.errors.length>8?'<br>…and '+(res.errors.length-8)+' more.':'');return;}
-  document.getElementById('ntName').value='';
-  document.getElementById('ntPasteArea').value='';
-  await createTowerFromTree(projectId,name,res.tree,msg);
-}
-document.getElementById('npFile').addEventListener('change',e=>{
-  const f=e.target.files[0];if(!f)return;
-  const reader=new FileReader();
-  reader.onload=()=>{processTowerCsv(reader.result);e.target.value='';};
-  reader.readAsText(f);
-});
-document.getElementById('ntPasteToggle').onclick=()=>document.getElementById('ntPasteWrap').classList.toggle('hidden');
-document.getElementById('ntPasteCreate').onclick=()=>processTowerCsv(document.getElementById('ntPasteArea').value);
-document.getElementById('seedMarvel').onclick=async()=>{
-  const projectId=document.getElementById('ntProject').value;
-  const msg=document.getElementById('npMsg');
-  if(!projectId){msg.innerHTML='<b style="color:var(--red)">Create/select a project first.</b>';return;}
-  if(DB.towers.some(t=>t.name==='Marvel D Wing'&&t.projectId===projectId)){msg.innerHTML='<b style="color:var(--red)">Marvel D Wing already exists in this project.</b>';return;}
-  if(!confirm('Load the Marvel D Wing baseline (356 activities, Apr-25 → Feb-27) into '+projName(projectId)+'?'))return;
-  await createTowerFromTree(projectId,'Marvel D Wing',TREE_DATA,msg);
-};
-function renderNtProject(){
-  const sel=document.getElementById('ntProject');sel.innerHTML='';
-  DB.projects.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);});
-}
-function renderProjects(){
-  renderNtProject();
-  const el=document.getElementById('projList');el.innerHTML='';
-  if(!DB.projects.length){el.innerHTML='<p class="note">No projects yet — create the first one above.</p>';return;}
-  DB.projects.forEach(pr=>{
-    const head=document.createElement('div');head.className='item flagged';
-    const tws=DB.towers.filter(t=>t.projectId===pr.id);
-    const pms=DB.users.filter(u=>u.role==='pm'&&u.projectId===pr.id).map(u=>u.name).join(', ');
-    head.innerHTML='<div style="flex:1"><div class="tname">'+pr.name+'</div><div class="tmeta">'+tws.length+' tower(s)'+(pms?' · PM: '+pms:' · no PM assigned yet')+'</div></div>';
-    const hb=document.createElement('div');hb.className='btn-row';
-    const br=document.createElement('button');br.className='btn';br.textContent='Rename';
-    br.onclick=async()=>{const nn=prompt('New name for this project:',pr.name);if(nn&&nn.trim()){try{await dataPost({action:'renameProject',id:pr.id,name:nn.trim()});pr.name=nn.trim();renderTowerSelect();renderAll();}catch(err){alert('Failed: '+err.message);}}};
-    hb.appendChild(br);
-    if(!tws.length){
-      const bd=document.createElement('button');bd.className='btn bad';bd.textContent='Delete';
-      bd.onclick=async()=>{if(!confirm('Delete project "'+pr.name+'"?'))return;try{await dataPost({action:'deleteProject',id:pr.id});DB.projects=DB.projects.filter(p=>p.id!==pr.id);renderProjects();renderNuProject();}catch(err){alert('Failed: '+err.message);}};
-      hb.appendChild(bd);
-    }
-    head.appendChild(hb);el.appendChild(head);
-    tws.forEach(tw=>{
-      const d=document.createElement('div');d.className='item';d.style.marginLeft='14px';
-      d.innerHTML='<div style="flex:1"><div class="tname">'+tw.name+(TW&&tw.id===TW.id?' <span class="badge revised">active</span>':'')+'</div><div class="tmeta">created '+(tw.createdAt?fmtD(tw.createdAt):'—')+'</div></div>';
-      const btns=document.createElement('div');btns.className='btn-row';
-      if(!TW||tw.id!==TW.id){const bo=document.createElement('button');bo.className='btn primary';bo.textContent='Open';bo.onclick=async()=>{await setTower(tw.id);renderTowerSelect();renderAll();};btns.appendChild(bo);}
-      const brn=document.createElement('button');brn.className='btn';brn.textContent='Rename';
-      brn.onclick=async()=>{const nn=prompt('New name for this tower:',tw.name);if(nn&&nn.trim()){try{await dataPost({action:'renameTower',id:tw.id,name:nn.trim()});tw.name=nn.trim();if(TW&&TW.id===tw.id){TW.name=tw.name;T.tree[0].name=tw.name;}renderTowerSelect();renderAll();}catch(err){alert('Failed: '+err.message);}}};
-      btns.appendChild(brn);
-      const bd=document.createElement('button');bd.className='btn bad';bd.textContent='Delete';
-      bd.onclick=async()=>{
-        if(!confirm('Delete tower "'+tw.name+'" including its statuses and revision history? This cannot be undone.'))return;
-        if(!confirm('Confirm again — permanently delete '+tw.name+'?'))return;
-        try{
-          await dataPost({action:'deleteTower',id:tw.id});
-          DB.towers=DB.towers.filter(x=>x.id!==tw.id);
-          if(TW&&TW.id===tw.id){const vis=visibleTowers();if(vis.length){await setTower(vis[0].id);}else{TW=null;T={tree:null};}}
-          renderTowerSelect();if(T.tree)renderAll();else{renderProjects();document.getElementById('headerSub').textContent='No towers yet.';}
-        }catch(err){alert('Failed: '+err.message);}
-      };
-      btns.appendChild(bd);
-      d.appendChild(btns);el.appendChild(d);
+function buildingTable(q, P, cols, entry) {
+  const pcols = cols.filter(mm => P.buildings.some(B => mm in B.plan || mm in B.ach));
+  let h = `<table><thead><tr><th>Building</th>${pcols.map(mm => `<th>${esc(mlabel(mm))}</th>`).join('')}<th>Planned</th><th>Achieved</th><th>% of plan</th></tr></thead><tbody>`;
+  P.buildings.forEach(B => {
+    const bt = bTot(B), pace = paceOf(bt);
+    h += `<tr><td><b>${B.name === 'ALL' ? 'Project total' : esc(B.name)}</b></td>`;
+    pcols.forEach(mm => {
+      const pl = B.plan[mm], k = [P.name, B.name, mm].join('|');
+      const cur = k in edits ? edits[k].value : (mm in B.ach ? B.ach[mm] : null);
+      const canCell = entry && mm !== 'Q';
+      h += `<td class="mc">${pl !== undefined ? `<small>Plan ${inr(pl)}</small>` : ''}${canCell ? `<input data-k="${esc(k)}" data-p="${esc(P.name)}" data-b="${esc(B.name)}" data-m="${esc(mm)}" class="${k in edits ? 'dirty' : ''}" inputmode="decimal" placeholder="Achieved ₹" value="${cur === null || cur === '' ? '' : esc(Number(cur).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}))}">` : (cur !== null ? inr(cur) : '<span class="mut">—</span>')}</td>`;
     });
+    h += `<td>${inr(bt.plan)}</td><td>${bt.has ? inr(bt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(pace)}">${bt.has ? pfmt(pct(bt.ach, bt.plan)) : '—'}</td></tr>`;
   });
+  return h + '</tbody></table>';
 }
 
-/* ================= USERS ================= */
-function renderNuProject(){
-  const sel=document.getElementById('nuProject');sel.innerHTML='';
-  const o0=document.createElement('option');o0.value='';o0.textContent='— all projects —';sel.appendChild(o0);
-  DB.projects.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);});
+function renderFY(qs) {
+  const rows = [], names = [];
+  qs.forEach(q => QMAP[q].projects.forEach(P => { if (names.indexOf(P.name) < 0) names.push(P.name); }));
+  let T = {plan:0, ach:0, has:false, rep:0};
+  let body = '';
+  const colT = {};
+  names.forEach(n => {
+    let fy = {plan:0, ach:0, has:false, rep:0}, cells = '';
+    qs.forEach(q => {
+      const P = QMAP[q].pi[n];
+      if (!P) { cells += '<td class="mut">—</td><td class="mut">—</td>'; return; }
+      const t = pTot(P); fy = agg([fy, t]);
+      cells += `<td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '<span class="mut">—</span>'}</td>`;
+    });
+    T = agg([T, fy]);
+    const pace = paceOf(fy);
+    body += `<tr><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-size:15px">${esc(n)}</td>${cells}<td>${inr(fy.plan)}</td><td>${fy.has ? inr(fy.ach) : '—'}</td><td class="${cls(pace)}">${fy.has ? pfmt(pct(fy.ach, fy.plan)) : '—'}</td></tr>`;
+  });
+  let foot = '';
+  qs.forEach(q => { const t = qTot(q); foot += `<td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '—'}</td>`; });
+  const pace = paceOf(T);
+  let h = `<div class="qnote"><b>Full year to date</b> — adds up every signed quarter. Achieved for a quarter that has not been entered yet shows “—” and is not counted as zero.</div>`;
+  h += kpis(T, `<div class="kc"><div class="kl">Quarters signed</div><div class="kv">${qs.length}</div><div class="ks">${qs.join(' · ')}</div></div>`);
+  h += `<div class="stitle">Project × quarter</div><div class="box scroll"><table><thead><tr><th>Project</th>${qs.map(q => `<th>${q} plan</th><th>${q} achieved</th>`).join('')}<th>FY plan</th><th>FY achieved</th><th>% of plan</th></tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total</td>${foot}<td>${inr(T.plan)}</td><td>${T.has ? inr(T.ach) : '—'}</td><td>${T.has ? pfmt(pct(T.ach, T.plan)) : '—'}</td></tr></tfoot></table></div>`;
+  return h;
 }
-document.getElementById('nuRole').addEventListener('change',()=>{
-  document.getElementById('nuProjWrap').style.display=document.getElementById('nuRole').value==='pm'?'':'none';
+
+// ─── ENTRY ───────────────────────────────────────────────────────
+function parseAmt(s) {
+  const t = String(s).replace(/[₹,\s]/g, '');
+  if (t === '') return '';
+  if (!/^\d+(\.\d+)?$/.test(t)) return NaN;
+  return Math.round(parseFloat(t) * 100) / 100;
+}
+function updateSave() {
+  const n = Object.keys(edits).length;
+  $('savebar').classList.toggle('show', n > 0);
+  $('saveTxt').textContent = n + ' change' + (n === 1 ? '' : 's') + ' not saved yet';
+}
+$('app').addEventListener('input', e => {
+  const i = e.target.closest('input[data-k]'); if (!i) return;
+  const v = parseAmt(i.value);
+  const B = QMAP[curQ].pi[i.dataset.p].bi[i.dataset.b];
+  const orig = i.dataset.m in B.ach ? B.ach[i.dataset.m] : '';
+  if (Number.isNaN(v)) { i.style.borderColor = 'var(--red)'; return; }
+  i.style.borderColor = '';
+  if (v === orig) { delete edits[i.dataset.k]; i.classList.remove('dirty'); }
+  else { edits[i.dataset.k] = {project:i.dataset.p, building:i.dataset.b, month:i.dataset.m, value:v}; i.classList.add('dirty'); }
+  updateSave();
 });
-document.getElementById('nuAdd').onclick=async()=>{
-  const name=document.getElementById('nuName').value.trim(),pin=document.getElementById('nuPin').value.trim(),role=document.getElementById('nuRole').value;
-  const projectId=role==='pm'?document.getElementById('nuProject').value:'';
-  const msg=document.getElementById('nuMsg');
-  if(!name||!/^\d{4,6}$/.test(pin)){msg.innerHTML='<b style="color:var(--red)">Enter a name and a 4–6 digit PIN.</b>';return;}
-  msg.textContent='Saving…';
-  try{
-    const r=await dataPost({action:'addUser',name,pin,role,projectId});
-    DB.users.push({id:r.id,name,pin,role,projectId});
-    msg.textContent=name+' added as '+roleNames[role]+(projectId?' on '+projName(projectId):'')+'.';
-    document.getElementById('nuName').value='';document.getElementById('nuPin').value='';
-    renderUsers();renderProjects();
-  }catch(err){msg.innerHTML='<b style="color:var(--red)">Failed: '+err.message+'</b>';}
+$('app').addEventListener('change', e => {   // tidy formatting after typing
+  const i = e.target.closest('input[data-k]'); if (!i) return;
+  const v = parseAmt(i.value);
+  if (typeof v === 'number' && !Number.isNaN(v)) i.value = v.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+});
+$('app').addEventListener('click', e => {
+  const tab = e.target.closest('.tab');
+  if (tab) { if (Object.keys(edits).length && !confirm('You have unsaved changes. Discard them?')) return; edits = {}; curQ = tab.dataset.q; render(); return; }
+  const pj = e.target.closest('tr.pj');
+  if (pj) { const k = curQ + '|' + pj.dataset.p; open[k] = !open[k]; render(); }
+});
+$('discBtn').onclick = () => { edits = {}; render(); };
+$('saveBtn').onclick = async () => {
+  const entries = Object.values(edits); if (!entries.length || busy) return;
+  busy = true; $('saveBtn').disabled = true;
+  try {
+    const d = await api('setAchieved', {userId:user.id, pin, quarter:curQ, entries});
+    edits = {}; build(d); stamp(); render(); toast('Saved ' + entries.length + ' entr' + (entries.length === 1 ? 'y' : 'ies'));
+  } catch (err) { toast('Not saved: ' + err.message); }
+  busy = false; $('saveBtn').disabled = false;
 };
-function renderUsers(){
-  const el=document.getElementById('userList');el.innerHTML='';
-  DB.users.forEach(u=>{
-    const d=document.createElement('div');d.className='item';
-    const scope=u.role==='pm'?(u.projectId?projName(u.projectId)+' (all towers)':'all projects'):'all projects';
-    d.innerHTML='<div style="flex:1"><div class="tname">'+u.name+'</div><div class="tmeta">'+roleNames[u.role]+' · PIN '+u.pin+' · sees '+scope+'</div></div>';
-    const btns=document.createElement('div');btns.className='btn-row';
-    const bp=document.createElement('button');bp.className='btn';bp.textContent='Change PIN';
-    bp.onclick=async()=>{const p=prompt('New 4–6 digit PIN for '+u.name+':');if(p&&/^\d{4,6}$/.test(p)){try{await dataPost({action:'updateUser',id:u.id,pin:p});u.pin=p;renderUsers();}catch(err){alert('Failed: '+err.message);}}};
-    btns.appendChild(bp);
-    if(u.role==='pm'){
-      const ba=document.createElement('button');ba.className='btn';ba.textContent='Assign project';
-      ba.onclick=async()=>{
-        const names=DB.projects.map((p,i)=>(i+1)+'. '+p.name).join('\n');
-        const pick=prompt('Assign '+u.name+' to which project?\n0. All projects\n'+names,'0');
-        if(pick===null)return;
-        const idx=parseInt(pick,10);
-        const projectId=idx>=1&&idx<=DB.projects.length?DB.projects[idx-1].id:'';
-        try{await dataPost({action:'updateUser',id:u.id,projectId});u.projectId=projectId;renderUsers();renderProjects();}catch(err){alert('Failed: '+err.message);}
-      };
-      btns.appendChild(ba);
-    }
-    if(u.id!==currentUser.id&&u.id!=='u_admin'){
-      const bd=document.createElement('button');bd.className='btn bad';bd.textContent='Remove';
-      bd.onclick=async()=>{if(confirm('Remove '+u.name+'?')){try{await dataPost({action:'deleteUser',id:u.id});DB.users=DB.users.filter(x=>x.id!==u.id);renderUsers();}catch(err){alert('Failed: '+err.message);}}};
-      btns.appendChild(bd);
-    }
-    d.appendChild(btns);el.appendChild(d);
-  });
-}
 
-/* ================= MASTER RENDER + BOOT ================= */
-function renderAll(){
-  if(!currentUser||!T.tree)return;
-  renderDashboard();renderGantt();renderRevLog();
-  if(currentUser.role==='pm')renderPM();
-  if(currentUser.role==='admin'){renderUsers();renderNuProject();renderProjects();
-    document.getElementById('nuProjWrap').style.display=document.getElementById('nuRole').value==='pm'?'':'none';}
+// ─── LOGIN / LOAD ────────────────────────────────────────────────
+function stamp() { const n = new Date(); $('refAt').textContent = 'Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function showUser() {
+  $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
+  $('userChip').textContent = user.name + ' · ' + user.role;
 }
-(async function boot(){
-  const mn=document.getElementById('modeNote');
-  const sn=document.getElementById('storageNote');
-  if(MODE==='sheet'){
-    mn.innerHTML='Database: <b>Google Sheet</b> (live)';
-    if(sn)sn.innerHTML='<b>Database:</b> all statuses, revisions, users and towers are saved live to your Google Sheet via Apps Script — open the Sheet anytime for the raw audit trail.';
-  }else{
-    mn.innerHTML='Database: <b style="color:var(--orange)">Local preview</b> — paste your Apps Script URL into API_URL in this file to connect the Google Sheet.';
-    if(sn)sn.innerHTML='<b>Local preview mode.</b> Data is saved to this artifact&#39;s shared storage. To move to the Google Sheet database: deploy the Apps Script backend (Code.gs provided), copy the web app URL, and paste it into the API_URL line at the top of this file&#39;s script.';
+async function load() {
+  $('app').innerHTML = '<div class="msg">Loading signed-off targets…</div>';
+  try { const d = await api('targetsGet', {userId:user.id, pin}); user = d.user; showUser(); build(d); stamp(); render(); }
+  catch (err) {
+    if (/PIN/.test(err.message)) { signOut(true); return; }
+    $('app').innerHTML = '<div class="msg err">Could not load data: ' + esc(err.message) + '<br>Check that the Apps Script web app is deployed with access set to “Anyone”, then press Refresh.</div>';
+    $('refBtn').style.display = '';
   }
-  try{
-    mn.innerHTML+=' · connecting…';
-    const b=await dataBootstrap();
-    DB={users:b.users||[],projects:b.projects||[],towers:b.towers||[]};
-    mn.innerHTML=mn.innerHTML.replace(' · connecting…',' · connected ✓');
-    renderLogin();
-  }catch(err){
-    mn.innerHTML='<b style="color:var(--red)">Could not reach the database:</b> '+err.message+'<br>Check the Apps Script deployment (Execute as: Me · Access: Anyone) and the URL, then reload.';
-  }
+}
+function signOut(keepMsg) {
+  try { sessionStorage.removeItem('et_u'); } catch (e) {}
+  user = null; pin = ''; DATA = null; edits = {};
+  $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = 'none';
+  $('app').innerHTML = '<div class="msg">Sign in to view the signed-off targets.</div>';
+  $('savebar').classList.remove('show'); $('login').classList.add('show');
+  $('lerr').textContent = keepMsg === true ? 'Please sign in again.' : '';
+  $('lname').focus();
+}
+$('lform').addEventListener('submit', async e => {
+  e.preventDefault(); $('lgo').disabled = true; $('lerr').textContent = '';
+  try {
+    const nm = $('lname').value.trim(), pn = $('lpin').value.trim();
+    const d = await api('login', {name:nm, pin:pn});
+    user = d.user; pin = pn; $('lpin').value = '';
+    try { sessionStorage.setItem('et_u', JSON.stringify({u:user, p:pn})); } catch (e2) {}
+    $('login').classList.remove('show'); load();
+  } catch (err) { $('lerr').textContent = err.message; }
+  $('lgo').disabled = false;
+});
+$('refBtn').onclick = () => { if (user && !(Object.keys(edits).length && !confirm('You have unsaved changes. Discard them?'))) { edits = {}; load(); } };
+$('outBtn').onclick = () => signOut();
+(function init() {
+  let s = null; try { s = JSON.parse(sessionStorage.getItem('et_u') || 'null'); } catch (e) {}
+  if (s && s.u && s.p) { user = s.u; pin = s.p; showUser(); load(); } else signOut();
 })();
 </script>
 </body>
