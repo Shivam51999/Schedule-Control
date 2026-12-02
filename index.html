@@ -174,7 +174,8 @@ function pTot(P) { return agg(P.buildings.map(bTot)); }
 function agg(list) { return list.reduce((a, t) => ({plan:a.plan + t.plan, ach:a.ach + t.ach, has:a.has || t.has, rep:a.rep + t.rep}), {plan:0, ach:0, has:false, rep:0}); }
 function qTot(q) { return agg(QMAP[q].projects.map(pTot)); }
 const paceOf = t => t.has ? pct(t.ach, t.rep) : null;   // achieved vs plan of the periods actually reported
-const canEnter = q => user && (user.role === 'admin' || user.role === 'pm') && String(QMAP[q].meta.actualsLocked).toUpperCase() !== 'Y';
+const roleOk = () => user && ['admin', 'administrator', 'pm', 'sitepm', 'projectmanager'].indexOf(String(user.role || '').toLowerCase().replace(/[^a-z]/g, '')) >= 0;
+const canEnter = q => roleOk() && String(QMAP[q].meta.actualsLocked).toUpperCase() !== 'Y';
 
 // ─── RENDER ──────────────────────────────────────────────────────
 function render() {
@@ -211,7 +212,8 @@ function renderQ(q) {
   const signed = m.signedOn ? `<span class="chip ok">Signed off ${esc(dlabel(m.signedOn))}${m.signedBy ? ' · ' + esc(m.signedBy) : ''}</span>` : '<span class="chip warn">Draft — not signed off</span>';
   const locked = String(m.actualsLocked).toUpperCase() === 'Y' ? '<span class="chip neu">Achieved locked</span>' : '<span class="chip warn">Achieved open for entry</span>';
   const reportedM = months.filter(mm => Q.projects.some(P => P.buildings.some(B => mm in B.ach))).length;
-  let h = `<div class="qnote">${signed} ${locked} <b style="margin-left:6px">${esc(m.label)}</b>${m.note ? '<br>' + esc(m.note) : ''}</div>`;
+  const why = String(m.actualsLocked).toUpperCase() === 'Y' ? '' : (!roleOk() ? `<br><b style="color:var(--red)">View only:</b> you are signed in as “${esc(user.name)}” with role “${esc(user.role)}”. Only Admin or PM roles can enter achieved cost.` : '');
+  let h = `<div class="qnote">${signed} ${locked} <b style="margin-left:6px">${esc(m.label)}</b>${m.note ? '<br>' + esc(m.note) : ''}${why}</div>`;
   h += kpis(t, `<div class="kc"><div class="kl">Months reported</div><div class="kv">${reportedM} / ${months.length}</div><div class="ks">${Q.projects.length} projects · ${Q.projects.reduce((s, P) => s + P.buildings.length, 0)} building lines</div></div>`);
 
   // month-wise table + project bars
