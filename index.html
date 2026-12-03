@@ -61,6 +61,13 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .mc small{display:block;color:var(--mut);font-size:10px}
 .mc input{width:130px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 7px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}
 .mc input:focus{outline:none;border-color:var(--acc)}.mc input.dirty{border-color:var(--acc);background:#fff8ec}
+.mdl{position:fixed;inset:0;background:rgba(20,28,45,.5);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}.mdl.show{display:flex}
+.mdlc{background:#fff;border-radius:14px;padding:22px 24px;max-width:460px;width:100%;box-shadow:0 20px 60px rgba(20,28,45,.35)}
+.mdlc h3{margin:0 0 4px;font-family:'Barlow Condensed',sans-serif;font-size:22px;letter-spacing:1px;color:var(--acc2);text-transform:uppercase}
+.mdlc label.ck{display:flex;gap:10px;align-items:center;padding:7px 4px;font-size:14px;cursor:pointer}.mdlc input[type=checkbox]{width:17px;height:17px;accent-color:var(--acc)}
+.mdlc input.rm{width:100%;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;margin:6px 0 4px}
+.rsb{background:#fff;border:1px solid var(--bd);border-radius:6px;padding:5px 8px;font:inherit;font-size:12px;cursor:pointer;text-align:left;max-width:230px;color:var(--txt)}.rsb:hover{border-color:var(--acc)}.rsb.empty{color:var(--mut)}
+select.fysel{border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px}
 .sg{width:100%;border-collapse:collapse}.sg th{background:#f0f3f9;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--mut);padding:8px 8px;text-align:left}.sg td{padding:5px 6px;border-top:1px solid var(--bd)}
 .sg input{width:100%;border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font:inherit;font-size:12px}.sg input.num{text-align:right;font-variant-numeric:tabular-nums;min-width:120px}.sg input:focus{outline:none;border-color:var(--acc)}
 .sg tfoot td{font-weight:700;background:#f7f9fc}.sg .x{background:none;border:0;color:var(--red);font-size:16px;cursor:pointer}
@@ -129,7 +136,7 @@ select.rsn{border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inh
 <div id="app"><div class="msg">Sign in to view the signed-off targets.</div></div>
 <div class="savebar" id="savebar"><span id="saveTxt"></span><span><button class="btn ghost" id="discBtn">Discard</button> <button class="btn pri" id="saveBtn">Save achieved cost</button></span></div>
 
-<footer>MANGALAM · ENGINEERING TARGETS · Signed-off plans are locked; only Admin can set new quarters</footer>
+<footer>MANGALAM · ENGINEERING TARGETS · Targets change only with CEO approval</footer>
 </div>
 
 <div class="login" id="login">
@@ -142,6 +149,7 @@ select.rsn{border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inh
     <button class="btn pri" style="width:100%;margin-top:6px;padding:10px" id="lgo">Sign in</button>
   </form>
 </div>
+<div class="mdl" id="rsModal"><div class="mdlc" id="rsBox"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -153,7 +161,7 @@ const WARN_PCT = 80;    // amber from here up to GOOD_PCT, red below
 
 // ─── STATE ───────────────────────────────────────────────────────
 let user = null, pin = '', DATA = null, QMAP = {}, curQ = null, open = {}, edits = {}, busy = false;
-let curFY = null, setQ = null, setRows = null, setDirty = false, setPref = false;
+let curFY = null, setQ = null, setRows = null, setDirty = false, setPref = false, setLoaded = null;
 
 // ─── HELPERS ─────────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -227,16 +235,17 @@ function render() {
   const fys = pickFY();
   const qs = VQ().map(q => q.quarter);
   if (curQ !== 'FY' && curQ !== 'REVIEW' && curQ !== 'CASH' && curQ !== 'SET' && !(QMAP[curQ] && QMAP[curQ].meta.fy === curFY)) curQ = qs[qs.length - 1];
-  if (curQ === 'SET' && !isAdm()) curQ = qs[qs.length - 1];
+  if (curQ === 'SET' && !canSet()) curQ = qs[qs.length - 1];
   $('hsub').textContent = String(curFY).replace(/^FY/, 'FY ') + ' · Signed-off cost plan vs achievement · All projects';
   let h = '';
-  if (fys.length > 1) h += '<div style="margin-bottom:10px"><label style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);margin-right:8px">Financial year</label><select id="fysel" class="rsn" style="width:auto;min-width:150px">' + fys.map(f => `<option value="${esc(f)}"${f === curFY ? ' selected' : ''}>${esc(String(f).replace(/^FY/, 'FY '))}</option>`).join('') + '</select></div>';
+  if (isCeoR() && curQ !== 'SET' && pendingReqs().length) h += `<div class="qnote" style="border-color:var(--acc)"><b>${pendingReqs().length} target change${pendingReqs().length === 1 ? '' : 's'} waiting for your approval.</b> <button class="btn pri" data-goset="1" style="margin-left:10px;padding:5px 14px">Review now</button></div>`;
+  if (fys.length > 1) h += '<div style="margin-bottom:10px"><label style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);margin-right:8px">Financial year</label><select id="fysel" class="fysel" style="width:auto;min-width:150px">' + fys.map(f => `<option value="${esc(f)}"${f === curFY ? ' selected' : ''}>${esc(String(f).replace(/^FY/, 'FY '))}</option>`).join('') + '</select></div>';
   h += '<div class="tabs">';
   qs.forEach(q => {
     const m = QMAP[q].meta, t = qTot(q);
     h += `<button class="tab${curQ === q ? ' ac' : ''}" data-q="${esc(q)}"><b>${esc(q)}</b><span>${esc(String(m.label).replace(/^Q\d\s*·\s*/, ''))} · ${t.has ? pfmt(pct(t.ach, t.plan)) + ' achieved' : 'achieved not entered'}</span></button>`;
   });
-  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>${esc(String(curFY).replace(/^FY/, 'FY '))} · all quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button><button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>CEO Review</b><span>Insights · agenda · decisions</span></button>${isAdm() ? `<button class="tab${curQ === 'SET' ? ' ac' : ''}" data-q="SET"><b>Set targets</b><span>Admin · new quarter / year</span></button>` : ''}</div>`;
+  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>${esc(String(curFY).replace(/^FY/, 'FY '))} · all quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button><button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>CEO Review</b><span>Insights · agenda · decisions</span></button>${canSet() ? `<button class="tab${curQ === 'SET' ? ' ac' : ''}" data-q="SET"><b>${isCeoR() ? 'Target approvals' : 'Set targets'}</b><span>${isCeoR() ? (pendingReqs().length ? pendingReqs().length + ' waiting for you' : 'Nothing waiting') : 'Admin · needs CEO approval'}</span></button>` : ''}</div>`;
   h += curQ === 'SET' ? renderSet() : curQ === 'REVIEW' ? renderReview() : curQ === 'CASH' ? renderCash() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
   $('app').innerHTML = h;
   updateSave();
@@ -519,11 +528,23 @@ const canReason = () => roleOk() || isBoss();
 const rsMap = () => { const m = {}; (DATA.reasons || []).forEach(r => { m[[r.quarter, r.project, r.building].join('|')] = r; }); return m; };
 const TH = "font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase";
 
+const rsList = cur => cur && cur.reason ? String(cur.reason).split('|').filter(Boolean) : [];
+const rsText = cur => rsList(cur).map(x => x === 'Other' && cur.note ? 'Other: ' + cur.note : x).join(', ');
 function reasonCell(q, p, b, bt, bp) {
   const cur = rsMap()[[q, p, b].join('|')], need = bt.has && bp !== null && bp < GOOD_PCT;
   if (!need && !cur) return '<td class="mut">—</td>';
-  if (!canReason()) return `<td>${cur ? esc(cur.reason) : '<span class="mut">—</span>'}</td>`;
-  return `<td><select class="rsn" data-q="${esc(q)}" data-p="${esc(p)}" data-b="${esc(b)}"><option value="">${need ? 'Select reason…' : '—'}</option>${REASONS.map(x => `<option${cur && cur.reason === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td>`;
+  if (!canReason()) return `<td>${cur ? esc(rsText(cur)) : '<span class="mut">—</span>'}</td>`;
+  const txt = cur ? rsText(cur) : '';
+  return `<td><button class="rsb${cur ? '' : ' empty'}" data-rq="${esc(q)}" data-rp="${esc(p)}" data-rb="${esc(b)}" title="${esc(txt)}">${cur ? esc(txt.length > 34 ? txt.slice(0, 32) + '…' : txt) : (need ? 'Select reasons…' : '—')}</button></td>`;
+}
+function openReasons(q, p, b) {
+  const cur = rsMap()[[q, p, b].join('|')], on = rsList(cur);
+  $('rsBox').dataset.q = q; $('rsBox').dataset.p = p; $('rsBox').dataset.b = b;
+  $('rsBox').innerHTML = `<h3>Why is it behind?</h3><div class="fnote" style="margin-bottom:8px">${esc(p)} · ${esc(b === 'ALL' ? 'Project total' : b)} · tick all that apply</div>`
+    + REASONS.map((x, i) => `<label class="ck"><input type="checkbox" class="rck" value="${esc(x)}"${on.indexOf(x) >= 0 ? ' checked' : ''}> ${esc(x)}</label>`).join('')
+    + `<div id="rsRemWrap" style="display:${on.indexOf('Other') >= 0 ? 'block' : 'none'}"><input class="rm" id="rsRem" maxlength="200" placeholder="Remark for “Other” (required)" value="${esc(cur && on.indexOf('Other') >= 0 ? cur.note : '')}"></div>`
+    + `<div class="frm" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost" id="rsClear">Clear</button><button class="btn ghost" id="rsCancel">Cancel</button><button class="btn pri" id="rsSave">Save</button></div>`;
+  $('rsModal').classList.add('show');
 }
 function latestProg(p, b) {
   const l = (DATA.progress || []).filter(x => x.project === p && x.building === b).sort((a, c) => (c.asOn + c.at).localeCompare(a.asOn + a.at));
@@ -560,14 +581,14 @@ function gapByReason(A) {
   A.rows.forEach(r => r.towers.forEach(x => {
     if (!x.bt.has || x.pace === null || x.pace >= GOOD_PCT) return;
     const gap = Math.max(0, x.bt.rep - x.bt.ach); if (!gap) return;
-    const rs = (m[[A.q, r.P.name, x.B.name].join('|')] || {}).reason || NOREASON;
-    g[rs] = g[rs] || {amt:0, n:0}; g[rs].amt += gap; g[rs].n++; tot += gap;
+    const rl = rsList(m[[A.q, r.P.name, x.B.name].join('|')]), ks = rl.length ? rl : [NOREASON];
+    ks.forEach(k => { g[k] = g[k] || {amt:0, n:0}; g[k].amt += gap / ks.length; g[k].n++; }); tot += gap;
   }));
   return {g, tot};
 }
 function renderReasons(A) {
   const {g, tot} = gapByReason(A), keys = Object.keys(g).sort((a, b) => g[b].amt - g[a].amt);
-  let h = '<div style="height:22px"></div><div class="stitle">Why towers are behind <span class="fnote">Shortfall on reported periods, grouped by the reason picked against each tower (Q tabs → tower-wise table → Reason)</span></div><div class="box pad">';
+  let h = '<div style="height:22px"></div><div class="stitle">Why towers are behind <span class="fnote">Shortfall on reported periods, grouped by the reasons picked against each tower (Q tabs → tower-wise table → Reason). A tower with several reasons has its shortfall shared equally between them.</span></div><div class="box pad">';
   if (!keys.length) return h + '<div class="mut" style="font-size:13px">No tower is behind plan on reported periods yet. Once achieved cost is entered, behind towers show here and a reason can be picked next to each one.</div></div>';
   keys.forEach(k => { h += `<div class="qb" style="grid-template-columns:210px 1fr 200px;margin:6px 0"><span>${esc(k)}</span><div class="t"><i style="width:${g[k].amt / tot * 100}%;background:${k === NOREASON ? '#9aa6bd' : 'var(--acc)'}"></i></div><span>${cr(g[k].amt)} · ${g[k].n} tower${g[k].n === 1 ? '' : 's'}</span></div>`; });
   return h + '</div>';
@@ -691,8 +712,6 @@ function renderCash() {
 }
 
 $('app').addEventListener('change', e => {
-  const s = e.target.closest('select.rsn');
-  if (s) { rvCall('setReason', {quarter:s.dataset.q, entries:[{project:s.dataset.p, building:s.dataset.b, reason:s.value}]}); return; }
   const g = e.target.closest('.pgc input');
   if (g) { const td = g.closest('.pgc'), a = td.querySelector('.pa').value, p = td.querySelector('.pp').value; if (a === '' || p === '') return; rvCall('addProgress', {entries:[{project:td.dataset.p, building:td.dataset.b, planned:+p, actual:+a, asOn:todayStr()}]}); return; }
   if (e.target.id === 'cashProj') { cashProj = e.target.value; render(); return; }
@@ -756,6 +775,7 @@ $('app').addEventListener('click', e => {
 $('app').addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'crFy' || t.id === 'crQ') { const v = qPreview(+$('crFy').value, +$('crQ').value); $('crPrev').textContent = v ? 'Will create: ' + v : 'Enter a valid year, for example 2027'; return; }
+  if (t.id === 'sgWhy') { setWhy = t.value; return; }
   const sf = t.dataset && t.dataset.sf; if (!sf || !setRows) return;
   const i = +t.closest('tr').dataset.i, r = setRows[i];
   if (sf === 'p') r.p = t.value; else if (sf === 'b') r.b = t.value; else r.v[+sf.slice(1)] = t.value;
@@ -797,15 +817,38 @@ $('app').addEventListener('click', async e => {
   } else if (t.id === 'sgSave') {
     let rows; try { rows = sgCollect(); } catch (err) { toast(err.message); return; }
     if (!rows.length) { toast('Enter at least one amount first'); return; }
-    const skipped = setRows.filter(r => r.p.trim()).length - rows.length;
-    const d = await setCall('targetsSave', {quarter:setQ, rows});
-    if (d) { setRows = null; setDirty = false; render(); toast('Targets saved' + (d.changes ? ' · ' + d.changes + ' change' + (d.changes === 1 ? '' : 's') + ' logged' : ' · no changes') + (skipped > 0 ? ' · ' + skipped + ' row(s) without amounts were not saved' : '')); }
+    const why = ($('sgWhy').value || '').trim(); if (why.length < 3) { toast('Write a short reason for the CEO'); $('sgWhy').focus(); return; }
+    const d = await setCall('targetsRequest', {quarter:setQ, rows, reason:why});
+    if (d) { setRows = null; setDirty = false; setWhy = ''; render(); toast('Sent to the CEO for approval. The plan changes only when it is approved.'); }
+  } else if (t.id === 'sgWithdraw') {
+    if (!confirm('Withdraw this request?')) return;
+    const d = await setCall('targetsWithdraw', {id:t.dataset.id}); if (d) { setRows = null; render(); toast('Request withdrawn'); }
+  } else if (t.dataset.dec) {
+    const id = t.dataset.id, cm = ($('app').querySelector('.dcm[data-id="' + id + '"]') || {value:''}).value.trim();
+    if (t.dataset.dec === 'reject' && cm.length < 3) { toast('Write a short comment so Admin knows why'); return; }
+    if (t.dataset.dec === 'approve' && !confirm('Approve this change? The plan will be updated immediately.')) return;
+    const d = await setCall('targetsDecide', {id, decision:t.dataset.dec, comment:cm}); if (d) { render(); toast(t.dataset.dec === 'approve' ? 'Approved and applied to the plan' : 'Rejected'); }
   } else if (t.id === 'soGo') {
-    if (setDirty) { toast('Save your targets first, then sign off'); return; }
-    if (!confirm('Sign off ' + setQ + ' and lock its targets? After this the plan cannot be changed from the app.')) return;
+    if (setDirty) { toast('Send or discard your changes first, then sign off'); return; }
+    if (!confirm('Sign off ' + setQ + ' and lock its plan? After this, any change needs CEO approval as an amendment.')) return;
     const d = await setCall('quarterSignOff', {quarter:setQ, signedBy:$('soBy').value.trim()});
     if (d) { setRows = null; render(); toast(setQ + ' signed off and locked'); }
   }
+});
+$('app').addEventListener('click', e => {
+  const g = e.target.closest('[data-goset]'); if (g) { curQ = 'SET'; render(); return; }
+  const rb = e.target.closest('.rsb'); if (rb) openReasons(rb.dataset.rq, rb.dataset.rp, rb.dataset.rb);
+});
+$('rsModal').addEventListener('change', e => { if (e.target.classList.contains('rck')) { const on = [...$('rsBox').querySelectorAll('.rck')].some(c => c.checked && c.value === 'Other'); $('rsRemWrap').style.display = on ? 'block' : 'none'; if (on) $('rsRem').focus(); } });
+$('rsModal').addEventListener('click', async e => {
+  const id = e.target.id; if (e.target === $('rsModal') || id === 'rsCancel') { $('rsModal').classList.remove('show'); return; }
+  if (id !== 'rsSave' && id !== 'rsClear') return;
+  const bx = $('rsBox'), reasons = id === 'rsClear' ? [] : [...bx.querySelectorAll('.rck')].filter(c => c.checked).map(c => c.value);
+  const note = reasons.indexOf('Other') >= 0 ? $('rsRem').value.trim() : '';
+  if (reasons.indexOf('Other') >= 0 && note.length < 2) { toast('Please write a remark for “Other”'); $('rsRem').focus(); return; }
+  const q = bx.dataset.q, p = bx.dataset.p, b = bx.dataset.b;
+  $('rsModal').classList.remove('show');
+  await rvCall('setReason', {quarter:q, entries:[{project:p, building:b, reasons, note}]});
 });
 $('discBtn').onclick = () => { edits = {}; render(); };
 $('saveBtn').onclick = async () => {
@@ -840,16 +883,64 @@ function setInit(q) {
     const prev = DATA.quarters.filter(x => x.quarter !== q && QMAP[x.quarter].projects.length).pop();
     if (prev) { QMAP[prev.quarter].projects.forEach(P => P.buildings.forEach(B => { if (B.name !== 'Q') setRows.push({p:P.name, b:B.name, v:Q.months.map(() => '')}); })); setPref = !!setRows.length; }
   }
-  setDirty = false;
+  setDirty = false; setLoaded = null;
+  const la = lastUnapproved(q);                                       // a rejected / withdrawn request: load it back so Admin can correct and resend
+  if (la && !pendingReqs().some(r => r.quarter === q)) {
+    reqRowsOf(la.id).forEach(c => {
+      let r = setRows.find(x => x.p === c.project && x.b === c.building);
+      if (!r) { r = {p:c.project, b:c.building, v:Q.months.map(() => '')}; setRows.push(r); }
+      const j = Q.months.indexOf(c.month); if (j >= 0) r.v[j] = c.newValue === '' ? '' : String(c.newValue);
+    });
+    setLoaded = la; setPref = false; setDirty = true;
+  }
+}
+const lastUnapproved = q => { let l = null; (DATA.treq || []).forEach(r => { if (r.quarter !== q) return; if (r.status === 'rejected' || r.status === 'withdrawn') l = r; else l = null; }); return l; };
+const isCeoR = () => user && String(user.role || '').toLowerCase().replace(/[^a-z]/g, '') === 'ceo';
+const canSet = () => isAdm() || isCeoR();
+let setWhy = '';
+const pendingReqs = () => (DATA.treq || []).filter(r => r.status === 'pending');
+const reqRowsOf = id => (DATA.treqRows || []).filter(r => r.reqId === id);
+const stChip = st => `<span class="chip ${st === 'approved' ? 'ok' : st === 'rejected' ? 'bad' : st === 'pending' ? 'warn' : 'neu'}">${esc(st === 'pending' ? 'Waiting for CEO' : st)}</span>`;
+function chgTable(rows) {
+  let tot = 0;
+  let h = '<div class="scroll"><table class="sg"><thead><tr><th>Project</th><th style="text-align:left">Tower</th><th style="text-align:left">Month</th><th style="text-align:right">Current</th><th style="text-align:right">Requested</th><th style="text-align:right">Change</th></tr></thead><tbody>';
+  rows.forEach(r => {
+    const o = r.oldValue === '' ? null : +r.oldValue, n = r.newValue === '' ? null : +r.newValue, d = (n || 0) - (o || 0); tot += d;
+    h += `<tr><td>${esc(r.project)}</td><td style="text-align:left">${esc(r.building === 'ALL' ? 'Project total' : r.building)}</td><td style="text-align:left">${esc(mlabel(r.month))}</td><td style="text-align:right">${o === null ? '<span class="mut">new</span>' : inr(o)}</td><td style="text-align:right">${n === null ? '<span class="mut">removed</span>' : inr(n)}</td><td style="text-align:right" class="${d > 0 ? 'good' : d < 0 ? 'bad' : ''}">${d > 0 ? '+' : ''}${inr(d)}</td></tr>`;
+  });
+  return h + `</tbody><tfoot><tr><td colspan="5">Net change in plan</td><td style="text-align:right">${tot > 0 ? '+' : ''}${inr(tot)}</td></tr></tfoot></table></div>`;
+}
+function reqHistory(limit) {
+  const l = (DATA.treq || []).filter(r => r.status !== 'pending').sort((a, c) => String(c.at).localeCompare(String(a.at))).slice(0, limit);
+  if (!l.length) return '';
+  let h = '<div style="height:22px"></div><div class="stitle">Recent requests</div><div class="box scroll"><table><thead><tr><th>Date</th><th>Quarter</th><th>Requested by</th><th>Reason</th><th>Changes</th><th>Decision</th></tr></thead><tbody>';
+  l.forEach(r => { h += `<tr><td>${esc(String(r.at).slice(0, 10))}</td><td>${esc(r.quarter)}</td><td>${esc(r.by)}</td><td>${esc(r.reason)}</td><td>${esc(r.changes)}</td><td>${stChip(r.status)}${r.decidedBy ? ' <span class="fnote">' + esc(r.decidedBy) + '</span>' : ''}${r.comment ? '<div class="fnote">' + esc(r.comment) + '</div>' : ''}</td></tr>`; });
+  return h + '</tbody></table></div>';
+}
+function renderApprovals() {
+  const pend = pendingReqs();
+  let h = '<div class="qnote"><b>Target approvals (CEO)</b><br>Admin cannot change a target on their own. Every change waits here until you approve or reject it. An approved change goes into the plan immediately and is logged with both names.</div>';
+  if (!pend.length) h += '<div class="msg">Nothing is waiting for your approval.</div>';
+  pend.forEach(r => {
+    const amend = QMAP[r.quarter] && String(QMAP[r.quarter].meta.locked).toUpperCase() === 'Y';
+    h += `<div class="stitle">${esc(r.quarter)} · asked by ${esc(r.by)} <span class="fnote">${esc(r.at)} · ${esc(r.changes)} change${+r.changes === 1 ? '' : 's'}${amend ? ' · amendment to a SIGNED-OFF plan' : ''}</span></div>
+      <div class="box pad"><div style="margin-bottom:10px"><b>Reason given:</b> ${esc(r.reason)}</div>${chgTable(reqRowsOf(r.id))}
+      <div class="frm" style="margin-top:12px"><div style="flex:1;min-width:220px"><label>Your comment (needed to reject)</label><input class="dcm" data-id="${esc(r.id)}" style="width:100%" maxlength="300"></div>
+      <button class="btn pri" data-dec="approve" data-id="${esc(r.id)}">Approve</button><button class="btn" data-dec="reject" data-id="${esc(r.id)}">Reject</button></div></div><div style="height:16px"></div>`;
+  });
+  return h + reqHistory(15);
 }
 function renderSet() {
+  if (isCeoR()) return renderApprovals();
   if (!isAdm()) return '<div class="msg err">Only Admin can set targets.</div>';
   const all = DATA.quarters;
   if (!setQ || !QMAP[setQ]) { const dr = all.filter(x => String(x.locked).toUpperCase() !== 'Y'); setQ = (dr.length ? dr[0] : all[all.length - 1]).quarter; setRows = null; }
   if (!setRows) setInit(setQ);
   const nd = nextQuarterDefault(), Q = QMAP[setQ], m = Q.meta, months = Q.months, locked = String(m.locked).toUpperCase() === 'Y';
-  let h = '<div class="qnote"><b>Set targets (Admin only)</b><br>1) Create a quarter. 2) Enter the plan for each project and tower. 3) Sign off to lock it. Once signed off, the plan cannot be changed from this page, and every change before that is logged.</div>';
-  h += `<div class="stitle">1 · Create a quarter <span class="fnote">Financial year runs April to March</span></div><div class="box pad"><div class="frm">
+  const pend = pendingReqs().filter(r => r.quarter === setQ)[0];
+  let h = '<div class="qnote"><b>Set targets (Admin)</b><br>1) Create a quarter. 2) Enter the plan and send it to the CEO. 3) Once the CEO approves, it becomes the plan. 4) Sign off to lock the quarter. You cannot change a target without CEO approval, including in a signed-off quarter.</div>';
+  const np = pendingReqs().length; if (np) h += `<div class="qnote" style="border-color:var(--acc)">${np} request${np === 1 ? ' is' : 's are'} waiting for the CEO: ${pendingReqs().map(r => esc(r.quarter)).join(', ')}.</div>`;
+  h += `<div class="stitle">1 · Create a quarter <span class="fnote">Financial year runs April to March. A new quarter is empty, so it needs no approval.</span></div><div class="box pad"><div class="frm">
     <div><label>FY starting April of</label><input id="crFy" type="number" min="2020" max="2100" value="${nd.fs}" style="width:110px"></div>
     <div><label>Quarter</label><select id="crQ">${SPANS.map((sp, i) => `<option value="${i + 1}"${i + 1 === nd.qn ? ' selected' : ''}>Q${i + 1} · ${sp[0]}</option>`).join('')}</select></div>
     <div style="flex:1;min-width:200px"><label>Note (optional)</label><input id="crNote" style="width:100%" placeholder="e.g. Signed plan dated …"></div>
@@ -857,22 +948,26 @@ function renderSet() {
     <div class="fnote" style="margin-top:8px" id="crPrev">Will create: ${esc(qPreview(nd.fs, nd.qn))}</div></div>`;
   h += `<div style="height:22px"></div><div class="stitle">2 · Enter the plan <span class="fnote">Amounts in ₹. Leave a month blank if there is no plan for it.</span></div><div class="box pad">
     <div class="frm" style="margin-bottom:12px"><div><label>Quarter</label><select id="setSel">${all.map(x => `<option value="${esc(x.quarter)}"${x.quarter === setQ ? ' selected' : ''}>${esc(x.quarter)} · ${esc(x.label)} · ${String(x.locked).toUpperCase() === 'Y' ? 'signed off' : 'DRAFT'}</option>`).join('')}</select></div></div>`;
-  if (locked) {
-    const t = qTot(setQ);
-    h += `<div class="qnote"><span class="chip ok">Signed off ${esc(dlabel(m.signedOn))}${m.signedBy ? ' · ' + esc(m.signedBy) : ''}</span> ${esc(setQ)} is locked. Plan total <b>${cr(t.plan)}</b> across ${QMAP[setQ].projects.length} projects. Targets of a signed-off quarter cannot be changed from the app.</div></div>`;
-    return h;
+  if (locked) h += `<div class="qnote"><span class="chip ok">Signed off ${esc(dlabel(m.signedOn))}${m.signedBy ? ' · ' + esc(m.signedBy) : ''}</span> Any change to this plan is an <b>amendment</b>: it is sent to the CEO and applied only if approved.</div>`;
+  if (pend) {
+    h += `<div class="qnote" style="border-color:var(--acc)">${stChip('pending')} Asked by ${esc(pend.by)} on ${esc(pend.at)} · <b>Reason:</b> ${esc(pend.reason)}</div>${chgTable(reqRowsOf(pend.id))}
+      <div class="frm" style="margin-top:12px"><button class="btn" id="sgWithdraw" data-id="${esc(pend.id)}">Withdraw this request</button><span class="fnote">Until the CEO decides, this quarter's plan cannot be edited. Withdraw it to send a corrected version.</span></div></div>`;
+    return h + reqHistory(10);
   }
   const projs = projNamesAll(), towers = ['ALL'].concat(towerNamesAll());
   h += `<datalist id="dlP">${projs.map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="dlT">${towers.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
-  if (setPref) h += `<div class="fnote" style="margin-bottom:8px;color:var(--acc)">Projects and towers copied from the previous quarter with blank amounts. Fill the amounts, add or delete rows, then save.</div>`;
+  if (setLoaded) h += `<div class="qnote" style="border-color:var(--acc)">Your earlier request was <b>${esc(setLoaded.status)}</b>${setLoaded.comment ? ' by the CEO: “' + esc(setLoaded.comment) + '”' : ''}. It is loaded below. Correct it and send it again.</div>`;
+  if (setPref) h += `<div class="fnote" style="margin-bottom:8px;color:var(--acc)">Projects and towers copied from the previous quarter with blank amounts. Fill the amounts, add or delete rows, then send to the CEO.</div>`;
   h += `<div class="scroll"><table class="sg"><thead><tr><th style="min-width:160px">Project</th><th style="min-width:110px">Tower (ALL = project total)</th>${months.map(mm => `<th style="text-align:right">${esc(mlabel(mm))}</th>`).join('')}<th style="text-align:right">Total</th><th></th></tr></thead><tbody id="sgBody">`;
   setRows.forEach((r, i) => { h += setRowHtml(r, i, months); });
   h += `</tbody><tfoot><tr><td colspan="2">Quarter total</td>${months.map((mm, j) => `<td style="text-align:right" id="sgc${j}"></td>`).join('')}<td style="text-align:right" id="sgT"></td><td></td></tr></tfoot></table></div>
-    <div class="frm" style="margin-top:12px"><button class="btn" id="sgAdd">+ Add row</button><button class="btn pri" id="sgSave">Save targets</button><span class="fnote" id="sgState"></span></div>
+    <div class="frm" style="margin-top:12px"><button class="btn" id="sgAdd">+ Add row</button><span class="fnote" id="sgState"></span></div>
     <div style="margin-top:16px"><label style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut)">Paste from Excel <span style="text-transform:none;letter-spacing:0">· columns: Project, Tower, ${months.map(mlabel).join(', ')}</span></label>
-    <textarea id="sgPaste" rows="4" style="width:100%;border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit;font-size:12px;margin-top:4px" placeholder="Miraya\tA\t5000000\t6000000\t7000000"></textarea>
+    <textarea id="sgPaste" rows="3" style="width:100%;border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit;font-size:12px;margin-top:4px" placeholder="Miraya\tA\t5000000\t6000000\t7000000"></textarea>
     <button class="btn" id="sgPasteGo" style="margin-top:6px">Add pasted rows</button></div>
-    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)" class="frm"><div><label>Signed by</label><input id="soBy" value="${esc(user.name)}" style="width:200px"></div><button class="btn" id="soGo">Sign off &amp; lock ${esc(setQ)}</button><span class="fnote">Save first. After sign-off the plan is locked; PM can still enter achieved cost.</span></div></div>`;
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)" class="frm"><div style="flex:1;min-width:260px"><label>Reason for the CEO (required)</label><input id="sgWhy" maxlength="300" style="width:100%" value="${esc(setWhy)}" placeholder="${locked ? 'Why does the signed plan need to change?' : 'e.g. Initial plan for this quarter'}"></div><button class="btn pri" id="sgSave">Send to CEO for approval</button></div>`;
+  if (!locked) h += `<div style="margin-top:14px" class="frm"><div><label>Signed by</label><input id="soBy" value="${esc(user.name)}" style="width:200px"></div><button class="btn" id="soGo">Sign off &amp; lock ${esc(setQ)}</button><span class="fnote">Possible only after the CEO has approved the targets. PM can still enter achieved cost.</span></div>`;
+  h += '</div>' + reqHistory(10);
   setTimeout(sgTotals, 0);
   return h;
 }
@@ -931,7 +1026,7 @@ async function load() {
 }
 function signOut(keepMsg) {
   try { sessionStorage.removeItem('et_u'); } catch (e) {}
-  user = null; pin = ''; DATA = null; edits = {};
+  user = null; pin = ''; DATA = null; edits = {}; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = '';
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = 'none';
   $('app').innerHTML = '<div class="msg">Sign in to view the signed-off targets.</div>';
   $('savebar').classList.remove('show'); $('login').classList.add('show');
