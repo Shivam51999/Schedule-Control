@@ -336,12 +336,14 @@ function buildingTable(q, P, cols, entry) {
     pcols.forEach(mm => {
       const pl = B.plan[mm], k = [P.name, B.name, mm].join('|');
       const cur = k in edits ? edits[k].value : (mm in B.ach ? B.ach[mm] : null);
-      const canCell = entry && (mm === 'Q' ? (mm in B.ach || mm in B.plan) : (mm in B.plan && !('Q' in B.ach)));
+      const canCell = entry && (mm === 'Q' ? (mm in B.ach || mm in B.plan) : (mm in B.plan && (!('Q' in B.ach) || isAdm())));
       h += `<td class="mc">${pl !== undefined ? `<small>Plan ${inr(pl)}</small>` : ''}${canCell ? `<input data-k="${esc(k)}" data-p="${esc(P.name)}" data-b="${esc(B.name)}" data-m="${esc(mm)}" class="${k in edits ? 'dirty' : ''}" inputmode="decimal" placeholder="Achieved ₹" value="${cur === null || cur === '' ? '' : esc(Number(cur).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}))}">` : (cur !== null ? inr(cur) : '<span class="mut">—</span>')}</td>`;
     });
     h += `<td>${inr(bt.plan)}</td><td>${bt.has ? inr(bt.ach) : '<span class="mut">—</span>'}</td><td class="${cls(pace)}">${bt.has ? pfmt(pct(bt.ach, bt.plan)) : '—'}</td>${progCell(P, B)}</tr>`;
   });
-  return h + '</tbody></table>';
+  h += '</tbody></table>';
+  if (entry && isAdm() && P.buildings.some(B => 'Q' in B.ach)) h += '<div class="fnote" style="padding:8px 12px">Admin: typing a monthly amount for a tower that has a signed whole-quarter figure replaces that figure (it is cleared automatically on save). Every change is logged.</div>';
+  return h;
 }
 
 function renderFY(qs) {
@@ -758,6 +760,13 @@ $('app').addEventListener('input', e => {
   i.style.borderColor = '';
   if (v === orig) { delete edits[i.dataset.k]; i.classList.remove('dirty'); }
   else { edits[i.dataset.k] = {project:i.dataset.p, building:i.dataset.b, month:i.dataset.m, value:v}; i.classList.add('dirty'); }
+  if (i.dataset.m !== 'Q' && 'Q' in B.ach) {                       // a tower keeps either a whole-quarter figure or monthly figures, not both
+    const qk = [i.dataset.p, i.dataset.b, 'Q'].join('|');
+    const anyMonth = Object.keys(edits).some(k => k !== qk && edits[k].project === i.dataset.p && edits[k].building === i.dataset.b && edits[k].value !== '');
+    if (anyMonth) edits[qk] = {project:i.dataset.p, building:i.dataset.b, month:'Q', value:''}; else delete edits[qk];
+    const qi = [...document.querySelectorAll('input[data-k]')].find(x => x.dataset.k === qk);
+    if (qi) { if (qk in edits) { qi.value = ''; qi.classList.add('dirty'); } else { qi.value = Number(B.ach.Q).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}); qi.classList.remove('dirty'); } }
+  }
   updateSave();
 });
 $('app').addEventListener('change', e => {   // tidy formatting after typing
@@ -878,7 +887,7 @@ function nextQuarterDefault() {
 }
 function setInit(q) {
   const Q = QMAP[q]; setRows = []; setPref = false;
-  Q.projects.forEach(P => P.buildings.forEach(B => setRows.push({p:P.name, b:B.name, v:Q.months.map(m => B.plan[m] === undefined ? '' : String(B.plan[m]))})));
+  Q.projects.forEach(P => P.buildings.forEach(B => setRows.push({p:P.name, b:B.name, q:B.plan.Q, v:Q.months.map(m => B.plan[m] === undefined ? '' : String(B.plan[m]))})));
   if (!setRows.length) {                                              // empty quarter: start from the towers of the latest quarter that has some
     const prev = DATA.quarters.filter(x => x.quarter !== q && QMAP[x.quarter].projects.length).pop();
     if (prev) { QMAP[prev.quarter].projects.forEach(P => P.buildings.forEach(B => { if (B.name !== 'Q') setRows.push({p:P.name, b:B.name, v:Q.months.map(() => '')}); })); setPref = !!setRows.length; }
@@ -972,7 +981,7 @@ function renderSet() {
   return h;
 }
 function setRowHtml(r, i, months) {
-  return `<tr data-i="${i}"><td><input list="dlP" data-sf="p" value="${esc(r.p)}" maxlength="60"></td><td><input list="dlT" data-sf="b" value="${esc(r.b)}" maxlength="40"></td>${months.map((mm, j) => `<td><input class="num" data-sf="v${j}" inputmode="decimal" value="${esc(r.v[j])}"></td>`).join('')}<td style="text-align:right" class="sgrt"></td><td><button class="x" data-del="${i}" title="Delete row">×</button></td></tr>`;
+  return `<tr data-i="${i}"><td><input list="dlP" data-sf="p" value="${esc(r.p)}" maxlength="60">${r.q !== undefined ? `<small class="mut" style="display:block;margin-top:3px">Signed whole-quarter plan ${inr(r.q)}. Entering months replaces it.</small>` : ''}</td><td><input list="dlT" data-sf="b" value="${esc(r.b)}" maxlength="40"></td>${months.map((mm, j) => `<td><input class="num" data-sf="v${j}" inputmode="decimal" value="${esc(r.v[j])}"></td>`).join('')}<td style="text-align:right" class="sgrt"></td><td><button class="x" data-del="${i}" title="Delete row">×</button></td></tr>`;
 }
 function projNamesAll() { const n = []; DATA.quarters.forEach(q => QMAP[q.quarter].projects.forEach(P => { if (n.indexOf(P.name) < 0) n.push(P.name); })); return n; }
 function towerNamesAll() { const n = []; DATA.quarters.forEach(q => QMAP[q.quarter].projects.forEach(P => P.buildings.forEach(B => { if (B.name !== 'ALL' && B.name !== 'Q' && n.indexOf(B.name) < 0) n.push(B.name); }))); return n; }
