@@ -61,6 +61,21 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .mc small{display:block;color:var(--mut);font-size:10px}
 .mc input{width:130px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 7px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}
 .mc input:focus{outline:none;border-color:var(--acc)}.mc input.dirty{border-color:var(--acc);background:#fff8ec}
+.cdbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:9px;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:7px 14px;font:inherit;font-size:12px;letter-spacing:.5px;cursor:pointer;color:var(--mut)}.seg button+button{border-left:1px solid var(--bd)}.seg button.on{background:var(--acc);color:#fff}
+.mbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.mg{display:inline-flex;gap:3px;align-items:center;padding:3px 6px;border:1px solid var(--bd);border-radius:10px;background:#fff}
+.mc2,.mq{border:1px solid transparent;background:transparent;border-radius:7px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer;color:var(--txt)}.mq{font-weight:700;color:var(--acc2)}.mc2:hover,.mq:hover{background:var(--s2)}.mc2.on,.mq.on{background:var(--acc);color:#fff}
+.mbar>.mc2{border:1px solid var(--bd);background:#fff}.mbar>.mc2.on{background:var(--acc)}
+.cdwhat{display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}.cdtxt{font-size:14px;margin-top:6px;line-height:1.5}
+.rk{display:flex;align-items:center;gap:10px;padding:6px;border-radius:8px;cursor:pointer}.rk:hover,.rk.on{background:var(--s2)}
+.rkn{width:120px;font-size:13px;flex-shrink:0}.rkt{flex:1;height:12px;background:#e7ebf3;border-radius:4px;position:relative}.rkt i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.rkt s{position:absolute;top:-3px;bottom:-3px;width:1.5px;background:#1c2433;opacity:.5}.rkt b{position:absolute;top:50%;width:9px;height:9px;background:#fff;border:2px solid var(--blu);transform:translate(-50%,-50%) rotate(45deg)}
+.rkv{width:96px;text-align:right;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}.rkl{margin:2px 0 8px 220px;font-size:12px;color:var(--mut);line-height:1.6}
+.tip{position:fixed;display:none;background:var(--txt);color:#fff;padding:8px 11px;border-radius:8px;font-size:12px;line-height:1.5;z-index:70;pointer-events:none;max-width:260px}
+.rvin[data-cdgo]:hover{background:var(--s2)}
+@media(max-width:900px){.kgrid[style]{grid-template-columns:repeat(2,1fr)!important}.rkl{margin-left:20px}}
 .mdl{position:fixed;inset:0;background:rgba(20,28,45,.5);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}.mdl.show{display:flex}
 .mdlc{background:#fff;border-radius:14px;padding:22px 24px;max-width:460px;width:100%;box-shadow:0 20px 60px rgba(20,28,45,.35)}
 .mdlc h3{margin:0 0 4px;font-family:'Barlow Condensed',sans-serif;font-size:22px;letter-spacing:1px;color:var(--acc2);text-transform:uppercase}
@@ -150,12 +165,13 @@ select.rsn{border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inh
   </form>
 </div>
 <div class="mdl" id="rsModal"><div class="mdlc" id="rsBox"></div></div>
+<div class="tip" id="tip"></div>
 <div class="toast" id="toast"></div>
 
 <script>
 // ─── CONFIG ──────────────────────────────────────────────────────
 // Paste the Web app URL of the Schedule Control Apps Script (the upgraded Code.gs) here.
-const API_URL  = 'https://script.google.com/macros/s/AKfycbwAdJTFoy4L-gdoblMrrD7SbJqWXFwPRAgrCH8ytpUU-lIqPhkyC1VIuwrNY6Oz4KoX/exec';
+const API_URL  = 'PASTE_SCHEDULE_CONTROL_WEB_APP_URL_HERE';
 const GOOD_PCT = 100;   // green at or above this % of plan
 const WARN_PCT = 80;    // amber from here up to GOOD_PCT, red below
 
@@ -234,19 +250,22 @@ function render() {
   if (!DATA) return;
   const fys = pickFY();
   const qs = VQ().map(q => q.quarter);
+  if (curQ === null && isCeoR()) curQ = 'REVIEW';
   if (curQ !== 'FY' && curQ !== 'REVIEW' && curQ !== 'CASH' && curQ !== 'SET' && !(QMAP[curQ] && QMAP[curQ].meta.fy === curFY)) curQ = qs[qs.length - 1];
   if (curQ === 'SET' && !canSet()) curQ = qs[qs.length - 1];
   $('hsub').textContent = String(curFY).replace(/^FY/, 'FY ') + ' · Signed-off cost plan vs achievement · All projects';
   let h = '';
   if (isCeoR() && curQ !== 'SET' && pendingReqs().length) h += `<div class="qnote" style="border-color:var(--acc)"><b>${pendingReqs().length} target change${pendingReqs().length === 1 ? '' : 's'} waiting for your approval.</b> <button class="btn pri" data-goset="1" style="margin-left:10px;padding:5px 14px">Review now</button></div>`;
   if (fys.length > 1) h += '<div style="margin-bottom:10px"><label style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);margin-right:8px">Financial year</label><select id="fysel" class="fysel" style="width:auto;min-width:150px">' + fys.map(f => `<option value="${esc(f)}"${f === curFY ? ' selected' : ''}>${esc(String(f).replace(/^FY/, 'FY '))}</option>`).join('') + '</select></div>';
+  const revTab = `<button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>${isCeoR() ? 'CEO Dashboard' : 'CEO Review'}</b><span>${isCeoR() ? 'Trends · forecast · challenges' : 'Insights · agenda · decisions'}</span></button>`;
   h += '<div class="tabs">';
+  if (isCeoR()) h += revTab;
   qs.forEach(q => {
     const m = QMAP[q].meta, t = qTot(q);
     h += `<button class="tab${curQ === q ? ' ac' : ''}" data-q="${esc(q)}"><b>${esc(q)}</b><span>${esc(String(m.label).replace(/^Q\d\s*·\s*/, ''))} · ${t.has ? pfmt(pct(t.ach, t.plan)) + ' achieved' : 'achieved not entered'}</span></button>`;
   });
-  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>${esc(String(curFY).replace(/^FY/, 'FY '))} · all quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button><button class="tab${curQ === 'REVIEW' ? ' ac' : ''}" data-q="REVIEW"><b>CEO Review</b><span>Insights · agenda · decisions</span></button>${canSet() ? `<button class="tab${curQ === 'SET' ? ' ac' : ''}" data-q="SET"><b>${isCeoR() ? 'Target approvals' : 'Set targets'}</b><span>${isCeoR() ? (pendingReqs().length ? pendingReqs().length + ' waiting for you' : 'Nothing waiting') : 'Admin · needs CEO approval'}</span></button>` : ''}</div>`;
-  h += curQ === 'SET' ? renderSet() : curQ === 'REVIEW' ? renderReview() : curQ === 'CASH' ? renderCash() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
+  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>${esc(String(curFY).replace(/^FY/, 'FY '))} · all quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button>${isCeoR() ? '' : revTab}${canSet() ? `<button class="tab${curQ === 'SET' ? ' ac' : ''}" data-q="SET"><b>${isCeoR() ? 'Target approvals' : 'Set targets'}</b><span>${isCeoR() ? (pendingReqs().length ? pendingReqs().length + ' waiting for you' : 'Nothing waiting') : 'Admin · needs CEO approval'}</span></button>` : ''}</div>`;
+  h += curQ === 'SET' ? renderSet() : curQ === 'REVIEW' ? (isCeoR() ? renderCeoDash() : renderReview()) : curQ === 'CASH' ? renderCash() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
   $('app').innerHTML = h;
   updateSave();
 }
@@ -474,18 +493,18 @@ function itemHTML(r) {
   const chip = r.type === 'action' ? (r.status === 'done' ? '<span class="chip ok">Done</span>' : (r.due && r.due < todayStr() ? '<span class="chip bad">Overdue</span>' : '<span class="chip warn">Open</span>')) : `<span class="chip neu">${esc(r.type)}</span>`;
   return `<div class="rvi">${chip} <span>${esc(r.text)}</span><div class="fnote">${esc(dlabel(r.date))} · ${esc(r.by)}${r.owner ? ' · Owner: ' + esc(r.owner) : ''}${r.due ? ' · Due ' + esc(dlabel(r.due)) : ''}${r.type === 'action' && isBoss() ? ` · <a href="#" data-rvst="${esc(r.id)}" data-to="${r.status === 'done' ? 'open' : 'done'}">${r.status === 'done' ? 'Re-open' : 'Mark done'}</a>` : ''}</div></div>`;
 }
-function renderReview() {
+function renderReview(lite) {
   const A = rvAnalyse(), boss = isBoss();
-  let h = `<div class="qnote"><b>CEO review · ${esc(A.Q.meta.label)}</b> · as on ${esc(dlabel(todayStr()))} <button class="btn ghost" id="rvPrint" style="float:right;padding:5px 12px">Print meeting pack</button><br>Built from the signed plan and the achieved cost entered here. Every point is a rule on these numbers — nothing is guessed.${boss ? '' : ' <b>View only:</b> decisions and actions can be recorded by CEO or Admin.'}</div>`;
-  h += `<div class="kgrid">
+  let h = lite ? '' : `<div class="qnote"><b>CEO review · ${esc(A.Q.meta.label)}</b> · as on ${esc(dlabel(todayStr()))} <button class="btn ghost" id="rvPrint" style="float:right;padding:5px 12px">Print meeting pack</button><br>Built from the signed plan and the achieved cost entered here. Every point is a rule on these numbers — nothing is guessed.${boss ? '' : ' <b>View only:</b> decisions and actions can be recorded by CEO or Admin.'}</div>`;
+  if (!lite) h += `<div class="kgrid">
     <div class="kc"><div class="kl">Plan due to date</div><div class="kv">${cr(A.dueTot)}</div><div class="ks">Of ${cr(A.t.plan)} for the quarter</div></div>
     <div class="kc"><div class="kl">Achieved</div><div class="kv" style="color:var(--blu)">${A.t.has ? cr(A.t.ach) : '—'}</div><div class="ks">${A.t.has ? pfmt(pct(A.t.ach, A.dueTot)) + ' of plan due to date' : 'Nothing entered yet'}</div></div>
     <div class="kc"><div class="kl">Indicative close</div><div class="kv ${A.proj === null ? 'mut' : cls(A.pace)}">${A.proj === null ? '—' : cr(A.proj)}</div><div class="ks">${A.proj === null ? 'Needs achieved figures' : 'At the reported pace (' + A.pace.toFixed(0) + '% of plan)'}</div></div>
     <div class="kc"><div class="kl">Projects to discuss</div><div class="kv ${A.rows.filter(r => r.risk === 'behind' || r.risk === 'nodata').length ? 'bad' : 'good'}">${A.rows.filter(r => r.risk === 'behind' || r.risk === 'nodata').length} / ${A.rows.length}</div><div class="ks">Behind plan or not reported</div></div>
     <div class="kc"><div class="kl">Open actions</div><div class="kv ${A.acts.length ? 'warn' : 'good'}">${A.acts.length}</div><div class="ks">From earlier reviews</div></div></div>`;
-  h += '<div class="stitle">What needs attention</div><div class="rvins">' + A.ins.map(i => `<div class="rvin ${i.sev}"><b>${esc(i.t)}</b><span>${esc(i.x)}</span></div>`).join('') + '</div>';
+  if (!lite) h += '<div class="stitle">What needs attention</div><div class="rvins">' + A.ins.map(i => `<div class="rvin ${i.sev}"><b>${esc(i.t)}</b><span>${esc(i.x)}</span></div>`).join('') + '</div>';
   if (A.acts.length) h += '<div style="height:18px"></div><div class="stitle">Open actions from earlier reviews</div><div class="box pad">' + A.acts.map(itemHTML).join('') + '</div>';
-  h += renderDiscipline(A) + renderReasons(A) + renderProgressFlags(A);
+  if (!lite) h += renderDiscipline(A) + renderReasons(A) + renderProgressFlags(A);
   h += '<div style="height:22px"></div><div class="stitle">Project review <span class="fnote">Most urgent first · notes you add are saved and shown in the next meeting</span></div>';
   A.rows.forEach((r, i) => {
     const name = r.P.name, items = (DATA.reviews || []).filter(x => x.project === name).sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 6);
@@ -499,6 +518,7 @@ function renderReview() {
   if (boss) h += `<div style="height:18px"></div><div class="stitle">General note</div><div class="rvform box pad" data-p=""><select class="rt"><option value="decision">Decision</option><option value="action">Action</option><option value="note">Note</option></select><input class="rx" placeholder="Not tied to one project" maxlength="1000"><input class="ro" placeholder="Owner" maxlength="60"><input class="rd" type="date"><button class="btn pri rvadd">Add</button></div>`;
   const gen = (DATA.reviews || []).filter(x => !x.project).slice(-5).reverse();
   if (gen.length) h += '<div class="box pad" style="margin-top:8px">' + gen.map(itemHTML).join('') + '</div>';
+  if (lite) return h;
   // track record
   h += '<div style="height:22px"></div><div class="stitle">Track record <span class="fnote">Achieved as % of plan, quarter by quarter</span></div><div class="box scroll"><table><thead><tr><th>Project</th>' + VQ().map(x => `<th>${esc(x.quarter)}</th>`).join('') + '</tr></thead><tbody>';
   A.rows.forEach(r => { h += `<tr><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase">${esc(r.P.name)}</td>` + VQ().map(x => { const PP = QMAP[x.quarter].pi[r.P.name]; if (!PP) return '<td class="mut">—</td>'; const tt = pTot(PP), p = tt.has ? pct(tt.ach, tt.plan) : null; return `<td class="${cls(p)}">${p === null ? '<span class="mut">not entered</span>' : pfmt(p)}</td>`; }).join('') + '</tr>'; });
@@ -629,13 +649,14 @@ function rvExtras(A) {
 }
 
 // 5 · progress curve (cumulative)
-function monthSeries(pf) {
+function monthSeries(pf, tw) {
   const out = [];
   VQ().forEach(qq => {
     const Q = QMAP[qq.quarter], ms = Q.months, plan = ms.map(() => 0), ach = ms.map(() => null);
     Q.projects.forEach(P => {
       if (pf !== 'ALL' && P.name !== pf) return;
       P.buildings.forEach(B => {
+        if (tw && B.name !== tw) return;
         const mp = ms.map(m => (B.plan[m] || 0) + ('Q' in B.plan ? B.plan.Q / ms.length : 0));
         mp.forEach((v, i) => { plan[i] += v; });
         if ('Q' in B.ach) { const tot = mp.reduce((a, c) => a + c, 0); ms.forEach((m, i) => { ach[i] = (ach[i] || 0) + B.ach.Q * (tot > 0 ? mp[i] / tot : 1 / ms.length); }); }
@@ -1018,6 +1039,263 @@ async function setCall(action, payload, okMsg) {
   finally { busy = false; }
 }
 
+// ─── CEO DASHBOARD (charts · filters · forecast) — CEO login only ─────────
+const C_PLAN = '#c3cbdb', C_ACH = '#2f6fe0';
+let cd = {level:'DEPT', project:null, tower:null, view:'M', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
+const cr1 = v => '₹' + (v / 1e7).toFixed(Math.abs(v) >= 1e9 ? 0 : 1) + ' Cr';
+const MS = m => MON[+m.slice(5, 7) - 1];
+const towersOf = p => { const n = []; VQ().forEach(q => { const P = QMAP[q.quarter].pi[p]; if (P) P.buildings.forEach(B => { if (B.name !== 'Q' && n.indexOf(B.name) < 0) n.push(B.name); }); }); return n; };
+const towLabel = b => b === 'ALL' ? 'Project total' : b === 'Infra' ? 'Infra' : 'Tower ' + b;
+function cdFix() {
+  const pn = projNames();
+  if (cd.level !== 'DEPT' && pn.indexOf(cd.project) < 0) cd.project = pn[0];
+  if (cd.level === 'TOWER') { const t = towersOf(cd.project); if (t.indexOf(cd.tower) < 0) cd.tower = t[0]; }
+  if (cd.sel) { const all = fyMonths(); cd.sel = all.filter(m => cd.sel.indexOf(m) >= 0); if (!cd.sel.length || cd.sel.length === all.length) cd.sel = null; }
+}
+const cdScope = () => ({pf: cd.level === 'DEPT' ? 'ALL' : cd.project, tw: cd.level === 'TOWER' ? cd.tower : null});
+function cdModel(ser, paceOv) {                     // forecast = plan of months still to come × pace delivered so far
+  let last = -1; ser.forEach((x, i) => { if (x.ach !== null) last = i; });
+  const rep = ser.filter(x => x.ach !== null), sp = rep.reduce((a, x) => a + x.plan, 0), sa = rep.reduce((a, x) => a + x.ach, 0);
+  const demo = sp > 0 ? sa / sp : null, pace = (paceOv !== null && paceOv !== undefined && demo !== null) ? paceOv / 100 : demo;
+  return {demo, pace, last, rows: ser.map((x, i) => ({m:x.m, plan:x.plan, ach:x.ach, fc:(x.ach === null && i > last && pace !== null) ? x.plan * pace : null}))};
+}
+function cdTotals(rows) {
+  const t = {plan:0, ach:0, fc:0, repPlan:0, any:false};
+  rows.forEach(r => { t.plan += r.plan; if (r.ach !== null) { t.ach += r.ach; t.repPlan += r.plan; t.any = true; } if (r.fc !== null) t.fc += r.fc; });
+  t.close = t.ach + t.fc; return t;
+}
+const cdRows = M => { const s = cd.sel; return s ? M.rows.filter(r => s.indexOf(r.m) >= 0) : M.rows; };
+const pcol = p => p === null ? '#9aa6bd' : p >= GOOD_PCT ? 'var(--grn)' : p >= WARN_PCT ? 'var(--acc)' : 'var(--red)';
+
+// ---- chart helpers
+function rbar(x, y, w, h, fill, extra) {
+  if (h <= 0.5) return '';
+  const r = Math.min(4, w / 2, h);
+  return `<path d="M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z" fill="${fill}" ${extra || ''}/>`;
+}
+function svgOpen(W, H, label, id) {
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(label)}"><defs><pattern id="hp${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#e8effd"/><line x1="0" y1="0" x2="0" y2="6" stroke="${C_ACH}" stroke-width="2" opacity=".5"/></pattern></defs>`;
+}
+function yAxis(W, H, L, R, T, B, top, fmt) {
+  let s = '';
+  for (let k = 0; k <= 4; k++) { const v = top * k / 4, y = T + (H - T - B) * (1 - k / 4); s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e7ebf3"/><text x="${L - 7}" y="${y + 4}" text-anchor="end" font-size="10" fill="#66728c">${fmt(v)}</text>`; }
+  return s;
+}
+const crTick = top => v => (v / 1e7).toFixed(top >= 5e7 ? 0 : 1);
+const tipRow = (m, r) => mlabel(m) + '\nPlan ' + cr1(r.plan) + (r.ach !== null ? '\nAchieved ' + cr1(r.ach) + (r.plan > 0 ? ' (' + (r.ach / r.plan * 100).toFixed(0) + '% of plan)' : '') : r.fc !== null ? '\nForecast ' + cr1(r.fc) + ' (not entered yet)' : '\nNot entered');
+
+function chartMonthly(rows, fc) {
+  const W = 980, H = 320, L = 40, R = 10, T = 24, B = 34, n = rows.length, vals = [];
+  rows.forEach(r => { vals.push(r.plan); if (r.ach !== null) vals.push(r.ach); if (fc && r.fc !== null) vals.push(r.fc); });
+  const top = niceMax(Math.max(...vals, 1)), gw = (W - L - R) / n, bw = Math.min(28, gw * 0.34), Y = v => T + (H - T - B) * (1 - v / top), base = Y(0);
+  let s = svgOpen(W, H, 'Planned and achieved cost by month', 'm') + `<text x="${L - 7}" y="12" text-anchor="end" font-size="10" fill="#66728c">₹ Cr</text>` + yAxis(W, H, L, R, T, B, top, crTick(top));
+  rows.forEach((r, i) => {
+    const cx = L + gw * (i + .5), xa = cx - bw - 1.5, xb = cx + 1.5;
+    s += rbar(xa, Y(r.plan), bw, base - Y(r.plan), C_PLAN);
+    if (r.ach !== null) s += rbar(xb, Y(r.ach), bw, base - Y(r.ach), C_ACH);
+    else if (fc && r.fc !== null) s += rbar(xb, Y(r.fc), bw, base - Y(r.fc), `url(#hpm)`, `stroke="${C_ACH}" stroke-width="1.2" stroke-dasharray="3 2"`);
+    s += `<text x="${cx}" y="${H - 14}" text-anchor="middle" font-size="10.5" fill="#66728c">${MS(r.m)}${r.m.slice(5, 7) === '04' || r.m.slice(5, 7) === '01' ? ' ' + r.m.slice(2, 4) : ''}</text>`;
+    s += `<rect x="${cx - gw / 2}" y="${T}" width="${gw}" height="${H - T - B}" fill="transparent" style="cursor:pointer" data-cdm="${r.m}" data-tip="${esc(tipRow(r.m, r) + '\n(click to focus this month)')}"/>`;
+  });
+  return s + '</svg>';
+}
+function chartCum(rows, fc) {
+  const W = 980, H = 320, L = 40, R = 90, T = 24, B = 34, n = rows.length;
+  let cp = 0, run = 0, lastA = -1; const plan = [], act = [], fcl = [];
+  rows.forEach((r, i) => { if (r.ach !== null) lastA = i; });
+  rows.forEach((r, i) => { cp += r.plan; plan.push(cp); if (r.ach !== null) { run += r.ach; act.push(run); } else act.push(null); });
+  run = 0;
+  rows.forEach((r, i) => { if (r.ach !== null) run += r.ach; else if (r.fc !== null && fc) { run += r.fc; fcl[i] = run; } });
+  const all = plan.concat(act.filter(v => v !== null), fcl.filter(v => v !== undefined)), top = niceMax(Math.max(...all, 1));
+  const step = n > 1 ? (W - L - R) / (n - 1) : 0, X = i => n > 1 ? L + i * step : (L + W - R) / 2, Y = v => T + (H - T - B) * (1 - v / top);
+  let s = svgOpen(W, H, 'Cumulative planned, achieved and forecast cost', 'c') + `<text x="${L - 7}" y="12" text-anchor="end" font-size="10" fill="#66728c">₹ Cr</text>` + yAxis(W, H, L, R, T, B, top, crTick(top));
+  rows.forEach((r, i) => { s += `<text x="${X(i)}" y="${H - 14}" text-anchor="middle" font-size="10.5" fill="#66728c">${MS(r.m)}</text>`; });
+  const line = (pts, col, dash, w) => pts.length > 1 ? `<polyline fill="none" stroke="${col}" stroke-width="${w || 2}" ${dash ? 'stroke-dasharray="6 4"' : ''} stroke-linejoin="round" points="${pts.map(p => p.join(',')).join(' ')}"/>` : '';
+  const dots = (pts, col) => pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${col}" stroke="#fff" stroke-width="2"/>`).join('');
+  const pp = plan.map((v, i) => [X(i), Y(v)]), ap = act.map((v, i) => v === null ? null : [X(i), Y(v)]).filter(Boolean);
+  const fp = []; if (fc && fcl.some(v => v !== undefined)) { if (lastA >= 0) fp.push([X(lastA), Y(act[lastA])]); fcl.forEach((v, i) => { if (v !== undefined) fp.push([X(i), Y(v)]); }); }
+  s += line(pp, '#9aa6bd', false, 2) + line(ap, C_ACH, false, 2.5) + line(fp, C_ACH, true, 2) + dots(pp, '#9aa6bd') + dots(ap, C_ACH) + dots(fp.slice(lastA >= 0 ? 1 : 0), '#fff').replace(/stroke="#fff"/g, `stroke="${C_ACH}"`);
+  const ends = []; if (pp.length) ends.push([pp[pp.length - 1], 'Plan ' + crs(plan[n - 1]), '#66728c']); if (ap.length && !fp.length) ends.push([ap[ap.length - 1], 'Achieved ' + crs(act[lastA]), C_ACH]); if (fp.length) ends.push([fp[fp.length - 1], 'Forecast ' + crs(fcl[fcl.length - 1]), C_ACH]);
+  ends.sort((a, b) => a[0][1] - b[0][1]); let prevY = -99;
+  ends.forEach(e => { let y = e[0][1] + 4; if (y - prevY < 13) y = prevY + 13; prevY = y; s += `<text x="${e[0][0] + 9}" y="${y}" font-size="11" font-weight="600" fill="${e[2]}">${esc(e[1])}</text>`; });
+  rows.forEach((r, i) => { const a = act[i], f = fcl[i]; s += `<rect x="${X(i) - Math.max(step, 20) / 2}" y="${T}" width="${Math.max(step, 20)}" height="${H - T - B}" fill="transparent" style="cursor:pointer" data-cdm="${r.m}" data-tip="${esc(mlabel(r.m) + '\nPlan so far ' + cr1(plan[i]) + (a !== null ? '\nAchieved so far ' + cr1(a) : f !== undefined ? '\nForecast so far ' + cr1(f) : '\nNot entered'))}"/>`; });
+  return s + '</svg>';
+}
+const crs = v => (v / 1e7).toFixed(v >= 1e9 ? 0 : 1) + ' Cr';
+function chartQuarterly(rows, fc) {
+  const qs = VQ().map(q => ({q:q.quarter, label:q.quarter, ms:QMAP[q.quarter].months})).map(x => ({...x, rows:rows.filter(r => x.ms.indexOf(r.m) >= 0)})).filter(x => x.rows.length);
+  const W = 980, H = 320, L = 40, R = 10, T = 24, B = 40, n = qs.length, tt = qs.map(x => cdTotals(x.rows));
+  const top = niceMax(Math.max(...tt.map(t => Math.max(t.plan, t.ach + (fc ? t.fc : 0))), 1)), gw = (W - L - R) / n, bw = Math.min(54, gw * 0.3), Y = v => T + (H - T - B) * (1 - v / top), base = Y(0);
+  let s = svgOpen(W, H, 'Planned and achieved cost by quarter', 'q') + `<text x="${L - 7}" y="12" text-anchor="end" font-size="10" fill="#66728c">₹ Cr</text>` + yAxis(W, H, L, R, T, B, top, crTick(top));
+  qs.forEach((x, i) => {
+    const t = tt[i], cx = L + gw * (i + .5), xa = cx - bw - 2, xb = cx + 2;
+    s += rbar(xa, Y(t.plan), bw, base - Y(t.plan), C_PLAN);
+    if (t.any) s += rbar(xb, Y(t.ach), bw, base - Y(t.ach), C_ACH);
+    if (fc && t.fc > 0) s += rbar(xb, Y(t.ach + t.fc), bw, Y(t.ach) - Y(t.ach + t.fc), 'url(#hpq)', `stroke="${C_ACH}" stroke-width="1.2" stroke-dasharray="3 2"`);
+    const part = x.rows.length < x.ms.length;
+    s += `<text x="${cx}" y="${H - 20}" text-anchor="middle" font-size="12" font-weight="600" fill="#1c2433">${esc(x.label)}</text><text x="${cx}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#66728c">${part ? 'selected months' : esc(String(QMAP[x.q].meta.label).replace(/^Q\d\s*·\s*/, ''))}</text>`;
+    const tip = x.label + '\nPlan ' + cr1(t.plan) + (t.any ? '\nAchieved ' + cr1(t.ach) + (t.repPlan > 0 ? ' (' + (t.ach / t.repPlan * 100).toFixed(0) + '% of plan to date)' : '') : '\nNot entered') + (t.fc > 0 ? '\nForecast close ' + cr1(t.close) + ' (' + (t.plan > 0 ? (t.close / t.plan * 100).toFixed(0) : 0) + '% of plan)' : '');
+    s += `<rect x="${cx - gw / 2}" y="${T}" width="${gw}" height="${H - T - B}" fill="transparent" style="cursor:pointer" data-cdq="${esc(x.q)}" data-tip="${esc(tip + '\n(click to focus this quarter)')}"/>`;
+  });
+  return s + '</svg>';
+}
+function chartTrend(rows, M, fc) {
+  const W = 760, H = 210, L = 40, R = 14, T = 16, B = 30, n = rows.length;
+  const pts = rows.map(r => r.ach !== null && r.plan > 0 ? r.ach / r.plan * 100 : null), fpts = rows.map(r => (r.fc !== null && M.pace !== null) ? M.pace * 100 : null);
+  const top = Math.max(120, Math.ceil(Math.max(...pts.filter(v => v !== null), ...fpts.filter(v => v !== null), 0) / 40) * 40);
+  const step = n > 1 ? (W - L - R) / (n - 1) : 0, X = i => n > 1 ? L + i * step : (L + W - R) / 2, Y = v => T + (H - T - B) * (1 - v / top);
+  let s = svgOpen(W, H, 'Achieved as a percentage of plan, month by month', 't') + yAxis(W, H, L, R, T, B, top, v => v.toFixed(0) + '%');
+  s += `<line x1="${L}" x2="${W - R}" y1="${Y(100)}" y2="${Y(100)}" stroke="#66728c" stroke-dasharray="4 3"/><text x="${W - R}" y="${Y(100) - 5}" text-anchor="end" font-size="10" fill="#66728c">plan = 100%</text>`;
+  rows.forEach((r, i) => { s += `<text x="${X(i)}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="#66728c">${MS(r.m)}</text>`; });
+  const A = [], F = []; let la = -1; pts.forEach((v, i) => { if (v !== null) la = i; });
+  pts.forEach((v, i) => { if (v !== null) A.push([X(i), Y(v)]); }); if (fc) { if (la >= 0 && fpts.some(v => v !== null)) F.push([X(la), Y(pts[la])]); fpts.forEach((v, i) => { if (v !== null) F.push([X(i), Y(v)]); }); }
+  if (A.length > 1) s += `<polyline fill="none" stroke="${C_ACH}" stroke-width="2.5" stroke-linejoin="round" points="${A.map(p => p.join(',')).join(' ')}"/>`;
+  if (F.length > 1) s += `<polyline fill="none" stroke="${C_ACH}" stroke-width="2" stroke-dasharray="6 4" points="${F.map(p => p.join(',')).join(' ')}"/>`;
+  A.forEach(p => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${C_ACH}" stroke="#fff" stroke-width="2"/>`; });
+  F.slice(la >= 0 ? 1 : 0).forEach(p => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="${C_ACH}" stroke-width="2"/>`; });
+  rows.forEach((r, i) => { const v = pts[i], f = fpts[i]; s += `<rect x="${X(i) - Math.max(step, 20) / 2}" y="${T}" width="${Math.max(step, 20)}" height="${H - T - B}" fill="transparent" data-tip="${esc(mlabel(r.m) + (v !== null ? '\nAchieved ' + v.toFixed(0) + '% of plan' : f !== null ? '\nForecast ' + f.toFixed(0) + '% of plan' : '\nNot entered'))}"/>`; });
+  return s + '</svg>';
+}
+
+// ---- panels
+function cdMonthBar() {
+  const sel = cd.sel, on = m => sel ? sel.indexOf(m) >= 0 : false;
+  let h = `<div class="mbar"><button class="mc2${!sel ? ' on' : ''}" data-cdq="ALL">Full year</button>`;
+  VQ().forEach(q => { const ms = QMAP[q.quarter].months, qon = sel && sel.length === ms.length && ms.every(on);
+    h += `<span class="mg"><button class="mq${qon ? ' on' : ''}" data-cdq="${esc(q.quarter)}">${esc(q.quarter)}</button>${ms.map(m => `<button class="mc2${on(m) ? ' on' : ''}" data-cdm="${m}">${MS(m)}</button>`).join('')}</span>`; });
+  return h + '</div>';
+}
+function cdControls() {
+  const sc = cdScope(), seg = (k, v, t) => `<button class="${cd.level === v ? 'on' : ''}" data-cdl="${v}">${t}</button>`;
+  let h = `<div class="cdbar"><div class="seg">${seg('level', 'DEPT', 'Department')}${seg('level', 'PROJECT', 'Project')}${seg('level', 'TOWER', 'Tower')}</div>`;
+  if (cd.level !== 'DEPT') h += `<select id="cdProj" class="fysel">${projNames().map(n => `<option${n === cd.project ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  if (cd.level === 'TOWER') h += `<select id="cdTow" class="fysel">${towersOf(cd.project).map(b => `<option value="${esc(b)}"${b === cd.tower ? ' selected' : ''}>${esc(towLabel(b))}</option>`).join('')}</select>`;
+  h += `</div>${cdMonthBar()}`;
+  return h;
+}
+function cdKpi(M, rows) {
+  const t = cdTotals(rows), pace = t.any && t.repPlan > 0 ? t.ach / t.repPlan * 100 : null, fp = t.plan > 0 && t.any ? t.close / t.plan * 100 : null;
+  const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
+  return `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Plan', cr1(t.plan), 'For the months selected')}${tile('Achieved', t.any ? cr1(t.ach) : '—', pace !== null ? `<b>${pace.toFixed(0)}%</b> of plan so far` : 'Nothing entered yet', C_ACH)}${tile('Forecast close', t.any ? cr1(t.close) : '—', fp !== null ? `<b style="color:${pcol(fp)}">${fp.toFixed(0)}%</b> of plan${cd.pace !== null ? ' · what-if pace' : ''}` : 'Needs achieved figures', fp !== null ? pcol(fp) : '')}${tile('Pace', M.pace !== null ? (M.pace * 100).toFixed(0) + '%' : '—', cd.pace !== null ? 'What-if pace from here' : 'Delivered vs plan so far', M.pace !== null ? pcol(M.pace * 100) : '')}</div>`;
+}
+function cdChart(M, rows) {
+  const has = rows.some(r => r.plan > 0 || r.ach !== null);
+  if (!has) return '<div class="msg">No plan or achieved cost for this selection.</div>';
+  return cd.view === 'C' ? chartCum(rows, cd.fc) : cd.view === 'Q' ? chartQuarterly(rows, cd.fc) : chartMonthly(rows, cd.fc);
+}
+function cdWhatTxt(M, rows) {
+  const t = cdTotals(rows), fp = t.plan > 0 ? t.close / t.plan * 100 : null;
+  if (M.demo === null || fp === null) return '';
+  return `If the pace from here is <b>${Math.round((cd.pace !== null ? cd.pace : M.demo * 100))}%</b> of plan, the period closes at <b>${cr1(t.close)}</b> — <b style="color:${pcol(fp)}">${fp.toFixed(0)}%</b> of plan${t.plan - t.close > 0 ? ', about ' + cr1(t.plan - t.close) + ' short' : ', ahead of plan'}.`;
+}
+function cdMain(M, rows) {
+  const v = (k, t) => `<button class="${cd.view === k ? 'on' : ''}" data-cdv="${k}">${t}</button>`;
+  let h = `<div class="stitle">${cd.level === 'DEPT' ? 'Engineering department' : esc(cd.project) + (cd.level === 'TOWER' ? ' · ' + esc(towLabel(cd.tower)) : '')} <span class="fnote">Planned vs achieved · click a bar or month to focus</span></div><div class="box pad">
+    <div class="cdbar" style="margin-bottom:6px"><div class="seg">${v('M', 'Month by month')}${v('C', 'Running total')}${v('Q', 'Quarter by quarter')}</div>
+    <label class="fnote" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cdFc"${cd.fc ? ' checked' : ''}> Show forecast</label>
+    <span class="lg" style="margin:0 0 0 auto"><span><i style="background:${C_PLAN}"></i>Plan</span><span><i style="background:${C_ACH}"></i>Achieved</span><span><i style="background:repeating-linear-gradient(45deg,#e8effd 0 3px,${C_ACH} 3px 4px);border:1px dashed ${C_ACH}"></i>Forecast</span></span></div>
+    <div id="cdChart">${cdChart(M, rows)}</div>`;
+  if (M.demo !== null) h += `<div class="cdwhat"><div style="flex:1;min-width:240px"><label class="fnote" for="cdPace" style="display:block;margin-bottom:2px">What if the pace from here changes?</label><input type="range" id="cdPace" min="40" max="130" step="1" value="${Math.round(cd.pace !== null ? cd.pace : M.demo * 100)}" style="width:100%"></div><button class="btn ghost" data-cdreset="1" style="${cd.pace !== null ? '' : 'visibility:hidden'}">Back to ${Math.round(M.demo * 100)}%</button></div><div class="cdtxt" id="cdWhat">${cdWhatTxt(M, rows)}</div>`;
+  return h + '</div>';
+}
+function cdRank(M) {
+  const sel = cd.sel || fyMonths(), items = [];
+  const mk = (label, ser, kind, key) => { const m = cdModel(ser, null), t = cdTotals(m.rows.filter(r => sel.indexOf(r.m) >= 0)); items.push({label, kind, key, pace:t.any && t.repPlan > 0 ? t.ach / t.repPlan * 100 : null, fcp:t.any && t.plan > 0 ? t.close / t.plan * 100 : null, plan:t.plan}); };
+  if (cd.level === 'DEPT') projNames().forEach(p => mk(p, monthSeries(p), 'P', p)); else towersOf(cd.project).forEach(b => mk(towLabel(b), monthSeries(cd.project, b), 'T', b));
+  items.sort((a, b) => (a.pace === null) - (b.pace === null) || (a.pace || 0) - (b.pace || 0));
+  const mx = Math.max(110, ...items.map(i => Math.max(i.pace || 0, i.fcp || 0)));
+  let h = `<div class="stitle">${cd.level === 'DEPT' ? 'Projects' : 'Towers of ' + esc(cd.project)} <span class="fnote">Achieved vs plan · ◆ forecast · click to drill in</span></div><div class="box pad">`;
+  items.forEach(i => {
+    const act = (i.kind === 'P' && cd.level === 'DEPT') ? i.key === cd.project : i.key === cd.tower && cd.level === 'TOWER';
+    h += `<div class="rk${act ? ' on' : ''}" data-cdp="${i.kind}|${esc(i.key)}" data-tip="${esc(i.label + (i.pace !== null ? '\nAchieved ' + i.pace.toFixed(0) + '% of plan so far' : '\nNot reported') + (i.fcp !== null ? '\nForecast close ' + i.fcp.toFixed(0) + '% of plan' : ''))}"><span class="rkn">${esc(i.label)}</span><div class="rkt"><i style="width:${i.pace === null ? 0 : Math.min(100, i.pace / mx * 100)}%;background:${pcol(i.pace)}"></i><s style="left:${100 / mx * 100}%"></s>${i.fcp !== null ? `<b style="left:${Math.min(100, i.fcp / mx * 100)}%"></b>` : ''}</div><span class="rkv" style="color:${i.pace === null ? 'var(--mut)' : pcol(i.pace)}">${i.pace === null ? 'not reported' : i.pace.toFixed(0) + '%'}</span></div>`;
+  });
+  return h + '<div class="fnote" style="margin-top:6px">The thin line marks 100% of plan.</div></div>';
+}
+function challengeStats() {
+  const rm = rsMap(), sc = cdScope(), g = {};
+  VQ().forEach(qq => QMAP[qq.quarter].projects.forEach(P => {
+    if (sc.pf !== 'ALL' && P.name !== sc.pf) return;
+    P.buildings.forEach(B => {
+      if (sc.tw && B.name !== sc.tw) return;
+      const bt = bTot(B), pace = paceOf(bt); if (!bt.has) return;
+      const rec = rm[[qq.quarter, P.name, B.name].join('|')], rl = rsList(rec);
+      if (!rl.length && !(pace !== null && pace < GOOD_PCT)) return;
+      const gap = Math.max(0, bt.rep - bt.ach), ks = rl.length ? rl : [NOREASON];
+      ks.forEach(k => { const o = g[k] = g[k] || {n:0, amt:0, items:[]}; o.n++; o.amt += gap / ks.length; o.items.push(P.name + ' · ' + towLabel(B.name) + ' (' + qq.quarter + ')' + (k === 'Other' && rec && rec.note ? ' — ' + rec.note : '')); });
+    });
+  }));
+  return g;
+}
+function cdChallenges() {
+  const g = challengeStats(), keys = Object.keys(g), byAmt = cd.rs === 'a', val = k => byAmt ? g[k].amt : g[k].n;
+  keys.sort((a, b) => (a === NOREASON) - (b === NOREASON) || val(b) - val(a));
+  const mx = Math.max(...keys.map(val), 1), b = (k, t) => `<button class="${cd.rs === k ? 'on' : ''}" data-cdrs="${k}">${t}</button>`;
+  let h = `<div class="stitle">Most common challenges <span class="fnote">Reasons the engineering team recorded for towers behind plan · click a bar to see which towers</span></div><div class="box pad"><div class="cdbar" style="margin-bottom:8px"><div class="seg">${b('n', 'By towers affected')}${b('a', 'By cost shortfall')}</div></div>`;
+  if (!keys.length) return h + '<div class="mut" style="font-size:13px">No tower is behind plan yet. When one is, the reason picked by the team (Q tabs → tower-wise table → Reason) shows up here.</div></div>';
+  keys.forEach(k => {
+    const open = cd.rsOpen === k;
+    h += `<div class="rk${open ? ' on' : ''}" data-cdr="${esc(k)}"><span class="rkn" style="width:200px">${esc(k)}</span><div class="rkt"><i style="width:${val(k) / mx * 100}%;background:${k === NOREASON ? '#9aa6bd' : 'var(--acc)'}"></i></div><span class="rkv">${byAmt ? cr1(g[k].amt) : g[k].n + (g[k].n === 1 ? ' tower' : ' towers')}</span></div>`;
+    if (open) h += `<ul class="rkl">${g[k].items.slice(0, 12).map(x => `<li>${esc(x)}</li>`).join('')}${g[k].items.length > 12 ? `<li>… and ${g[k].items.length - 12} more</li>` : ''}</ul>`;
+  });
+  if (g[NOREASON]) h += `<div class="fnote" style="margin-top:8px">${g[NOREASON].n} behind tower${g[NOREASON].n === 1 ? ' has' : 's have'} no reason recorded yet, so the picture is incomplete.</div>`;
+  return h + '</div>';
+}
+function cdAttention() {
+  const A = rvAnalyse(), out = [];
+  projNames().map(p => { const M = cdModel(monthSeries(p), null), t = cdTotals(M.rows); return {p, pct:t.any && t.plan > 0 ? t.close / t.plan * 100 : null, short:t.plan - t.close}; })
+    .filter(x => x.pct !== null && x.pct < 95).sort((a, b) => b.short - a.short).slice(0, 3)
+    .forEach(x => out.push({sev:x.pct < 80 ? 'high' : 'med', t:`${x.p} is heading for ${x.pct.toFixed(0)}% of the year's plan`, x:`About ${cr1(x.short)} short if the current pace continues. Click to look closer.`, go:x.p}));
+  const nd = A.rows.filter(r => r.risk === 'nodata');
+  if (nd.length) out.push({sev:'high', t:`${nd.length} project${nd.length === 1 ? ' has' : 's have'} not reported achieved cost`, x:nd.slice(0, 4).map(r => r.P.name).join(', ') + '.'});
+  else { const late = discipline(A).filter(x => x.st[0] !== 'ok'); if (late.length) out.push({sev:'med', t:`${late.length} project${late.length === 1 ? ' has' : 's have'} missing or late entries`, x:late.slice(0, 4).map(x => x.name).join(', ') + '.'}); }
+  if (A.acts.length) out.push({sev:A.acts.some(a => a.due && a.due < todayStr()) ? 'high' : 'med', t:`${A.acts.length} open action${A.acts.length === 1 ? '' : 's'} from earlier reviews`, x:'See “Meeting notes, decisions & actions” at the bottom.'});
+  if (!out.length) out.push({sev:'info', t:'Nothing urgent', x:'Every project is on track at its current pace.'});
+  return '<div class="stitle">What needs attention</div><div class="rvins">' + out.slice(0, 5).map(i => `<div class="rvin ${i.sev}"${i.go ? ` data-cdgo="${esc(i.go)}" style="cursor:pointer"` : ''}><b>${esc(i.t)}</b><span>${esc(i.x)}</span></div>`).join('') + '</div><div style="height:20px"></div>';
+}
+function cdInner() {
+  cdFix();
+  const M = cdModel(monthSeries(cdScope().pf, cdScope().tw), cd.pace), rows = cdRows(M);
+  return cdControls() + `<div id="cdKpi">${cdKpi(M, rows)}</div>` + cdMain(M, rows)
+    + `<div style="height:22px"></div><div class="tc" style="grid-template-columns:1.15fr 1fr"><div><div class="stitle">Progress trend <span class="fnote">Achieved as % of plan · dashed = forecast</span></div><div class="box pad">${chartTrend(rows, M, cd.fc)}</div></div><div>${cdRank(M)}</div></div>`
+    + cdChallenges();
+}
+function renderCeoDash() {
+  const A = rvAnalyse();
+  let h = `<div class="qnote"><b>CEO dashboard</b> · everything here is clickable: pick a month or quarter, drill from department to project to tower. Forecast = plan for months still to come × the pace delivered so far; use the slider to test a different pace.</div>`;
+  h += cdAttention() + `<div id="cdRoot">${cdInner()}</div><div style="height:26px"></div>`;
+  h += `<details class="rvp"><summary><span class="rvn">Meeting notes, decisions &amp; actions</span><span class="fnote">Project agenda, open actions, general notes</span></summary><div class="rvb">${renderReview(true)}</div></details>`;
+  h += `<details class="rvp"><summary><span class="rvn">More detail</span><span class="fnote">Entry discipline · site progress</span></summary><div class="rvb">${renderDiscipline(A)}${renderProgressFlags(A)}</div></details>`;
+  return h;
+}
+function cdRefresh() { const y = window.scrollY; const r = $('cdRoot'); if (r) { r.innerHTML = cdInner(); window.scrollTo(0, y); } }
+function cdPartial() { const M = cdModel(monthSeries(cdScope().pf, cdScope().tw), cd.pace), rows = cdRows(M); $('cdKpi').innerHTML = cdKpi(M, rows); $('cdChart').innerHTML = cdChart(M, rows); if ($('cdWhat')) $('cdWhat').innerHTML = cdWhatTxt(M, rows); }
+function cdToggleMonth(m) { const all = fyMonths(); let s = cd.sel ? cd.sel.slice() : []; const i = s.indexOf(m); if (i >= 0) s.splice(i, 1); else s.push(m); cd.sel = s.length ? s : null; }
+$('app').addEventListener('click', e => {
+  const go = e.target.closest('[data-cdgo]');
+  if (go) { cd.level = 'PROJECT'; cd.project = go.dataset.cdgo; cd.tower = null; cdRefresh(); const r = $('cdRoot'); if (r) r.scrollIntoView({behavior:'smooth'}); return; }
+  const b = e.target.closest('[data-cdl],[data-cdv],[data-cdq],[data-cdm],[data-cdp],[data-cdr],[data-cdrs],[data-cdreset]'); if (!b || !$('cdRoot')) return;
+  const d = b.dataset;
+  if (d.cdl) { cd.level = d.cdl; if (cd.level === 'DEPT') { cd.project = null; cd.tower = null; } else if (cd.level === 'PROJECT') cd.tower = null; }
+  else if (d.cdv) cd.view = d.cdv;
+  else if (d.cdq) { if (d.cdq === 'ALL') cd.sel = null; else { const ms = QMAP[d.cdq].months; cd.sel = (cd.sel && cd.sel.length === ms.length && ms.every(m => cd.sel.indexOf(m) >= 0)) ? null : ms.slice(); } }
+  else if (d.cdm) cdToggleMonth(d.cdm);
+  else if (d.cdp) { const p = d.cdp.split('|'); if (p[0] === 'P') { cd.level = 'PROJECT'; cd.project = p[1]; cd.tower = null; } else { cd.level = 'TOWER'; cd.tower = p.slice(1).join('|'); } }
+  else if (d.cdr) cd.rsOpen = cd.rsOpen === d.cdr ? null : d.cdr;
+  else if (d.cdrs) cd.rs = d.cdrs;
+  else if (d.cdreset) cd.pace = null;
+  cdRefresh();
+});
+$('app').addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'cdProj') { cd.project = t.value; cd.tower = null; cdRefresh(); }
+  else if (t.id === 'cdTow') { cd.tower = t.value; cdRefresh(); }
+  else if (t.id === 'cdFc') { cd.fc = t.checked; cdRefresh(); }
+});
+$('app').addEventListener('input', e => { if (e.target.id === 'cdPace') { cd.pace = +e.target.value; cdPartial(); const rb = document.querySelector('[data-cdreset]'); if (rb) rb.style.visibility = 'visible'; } });
+// hover tooltip
+document.addEventListener('mouseover', e => { const t = e.target.closest ? e.target.closest('[data-tip]') : null, tp = $('tip'); if (!t) { tp.style.display = 'none'; return; } tp.innerHTML = esc(t.dataset.tip).replace(/\n/g, '<br>'); tp.style.display = 'block'; });
+document.addEventListener('mousemove', e => { const tp = $('tip'); if (tp.style.display !== 'block') return; const w = tp.offsetWidth; tp.style.left = Math.min(e.clientX + 14, window.innerWidth - w - 8) + 'px'; tp.style.top = (e.clientY + 16) + 'px'; });
+
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
 function stamp() { const n = new Date(); $('refAt').textContent = 'Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
@@ -1035,7 +1313,7 @@ async function load() {
 }
 function signOut(keepMsg) {
   try { sessionStorage.removeItem('et_u'); } catch (e) {}
-  user = null; pin = ''; DATA = null; edits = {}; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = '';
+  user = null; pin = ''; DATA = null; edits = {}; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'M', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = 'none';
   $('app').innerHTML = '<div class="msg">Sign in to view the signed-off targets.</div>';
   $('savebar').classList.remove('show'); $('login').classList.add('show');
