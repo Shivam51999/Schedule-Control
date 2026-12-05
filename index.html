@@ -69,6 +69,16 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .npulse{transform-box:fill-box;transform-origin:center;animation:npulse 1.8s ease-out infinite}
 @keyframes npulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
 @media(prefers-reduced-motion:reduce){.npulse{animation:none;opacity:0}}
+.jgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.jwk{max-width:560px}@media(max-width:900px){.jgrid{grid-template-columns:1fr}}
+.jcard{border:1px solid #cfe3fb;border-radius:12px;padding:12px 14px;background:linear-gradient(180deg,#fff 0%,#f6faff 100%)}.jcard.clk{cursor:pointer}.jcard.clk:hover{box-shadow:0 0 0 2px rgba(0,180,255,.25)}
+.jhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}.jhd b{font-size:14px}.jhd span{font-size:11.5px;color:var(--mut)}
+.jnow{transform-box:fill-box;transform-origin:center;animation:jblink 1.1s ease-in-out infinite}
+@keyframes jblink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.12;transform:scale(1.55)}}
+@media(prefers-reduced-motion:reduce){.jnow{animation:none;opacity:1}}
+.jb{display:grid;grid-template-columns:150px 1fr 210px;gap:10px;align-items:center;font-size:12.5px;margin:6px 0}.jb .t{height:12px;background:#e7ebf3;border-radius:6px;position:relative;overflow:hidden}.jb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.jb .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.jcard.sm .jb{grid-template-columns:96px 1fr 118px;font-size:11.5px;margin:4px 0}
+.jlg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mut);margin:0 0 10px;align-items:center}.jlg svg{vertical-align:middle;margin-right:4px}
+.jnowtx{font-size:12px;margin-top:4px}.jnowtx b{color:#c25a00}
 .acst{display:inline-flex;border:1px solid var(--bd);border-radius:7px;overflow:hidden;background:#fff}
 .acst button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:11px;cursor:pointer;color:var(--mut);white-space:nowrap}.acst button+button{border-left:1px solid var(--bd)}
 .acst button.on.n{background:#e7ebf3;color:var(--txt)}.acst button.on.s{background:var(--acc);color:#fff}.acst button.on.d{background:var(--grn);color:#fff}
@@ -1529,6 +1539,80 @@ function chartWeekly(pts) {
   pts.forEach((p, i) => { s += `<rect x="${X(i) - Math.max(step, 24) / 2}" y="${T}" width="${Math.max(step, 24)}" height="${H - T - B}" fill="transparent" data-tip="${esc('Week ending ' + dlabel(p.d) + '\n' + p.pct.toFixed(0) + '% of working target done\n' + p.done + ' activities done, ' + p.st + ' started')}"/>`; });
   return s + '</svg>';
 }
+
+// ---- CEO journey line (Start → Complete): every activity is a dot on a winding line, the current stage blinks
+let jUid = 0;
+const jTxt = a => a.activity + (a.sub ? ' · ' + a.sub : '');
+const jClip = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+const jEarn = a => a.budget * acCredit(acSt(a));
+const jAhead = a => { const c = acCs(a); return c !== null && c !== undefined && c > jEarn(a) + 1; };
+function jGeom(n, o) {
+  const per = o.per, R = Math.max(1, Math.ceil(n / per)), s = (o.xr - o.xl) / (per + 1), rad = o.rg / 2, arc = Math.PI * rad, rows = [], pts = [];
+  let left = n, acc = 0;
+  for (let r = 0; r < R; r++) { const c = Math.min(per, left); left -= c; rows.push({c, y:o.top + r * o.rg, dir:r % 2 ? -1 : 1}); }
+  rows.forEach((w, r) => {
+    w.x0 = w.dir > 0 ? o.xl : o.xr; w.x1 = w.x0 + w.dir * (w.c + 1) * s;
+    for (let i = 1; i <= w.c; i++) pts.push({x:w.x0 + w.dir * i * s, y:w.y, len:acc + i * s, row:r});
+    acc += (w.c + 1) * s + (r < R - 1 ? arc : 0);
+  });
+  return {rows, pts, total:acc, s, rad, R};
+}
+function journeySvg(list, o) {
+  const n = list.length, u = ++jUid, G = jGeom(n, o), W = o.W, H = o.top + (G.R - 1) * o.rg + o.bot, maxB = Math.max(1, ...list.map(a => a.budget));
+  const rd = a => o.r0 + o.r1 * Math.sqrt(a.budget / maxB), st = list.map(acSt);
+  let c = st.findIndex(x => x !== 'done'); if (c < 0) c = n;
+  const base = c > 0 ? G.pts[c - 1].len : 0, lit = (c < n && st[c] === 'started') ? base + (G.pts[c].len - base) * 0.5 : base, allDone = c === n;
+  let d = `M${G.rows[0].x0},${G.rows[0].y}`;
+  G.rows.forEach((w, r) => { d += ` L${w.x1},${w.y}`; if (r < G.R - 1) d += ` A${G.rad},${G.rad} 0 0 ${w.dir > 0 ? 1 : 0} ${w.x1},${w.y + o.rg}`; });
+  const last = G.rows[G.R - 1], fs = o.big ? 11 : 9;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc('Progress line from start to complete: ' + st.filter(x => x === 'done').length + ' of ' + n + ' activities done')}"><defs><filter id="jg${u}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jh${u}" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" stop-color="${NEON}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs>`;
+  s += `<path d="${d}" pathLength="1000" fill="none" stroke="#d5dcea" stroke-width="${o.big ? 5 : 4}" stroke-linecap="round"/>`;
+  if (lit > 0) s += `<path d="${d}" pathLength="1000" fill="none" stroke="${NEON}" stroke-width="${o.big ? 5 : 4}" stroke-linecap="round" stroke-dasharray="${(lit / G.total * 1000).toFixed(2)} 2000" filter="url(#jg${u})"/>`;
+  // group names above the line (large view only)
+  if (o.big) {
+    const gs = []; list.forEach((a, i) => { const g = String(a.grp || a.activity).split(' › ')[0], p = G.pts[i], z = gs[gs.length - 1]; if (z && z.g === g && z.row === p.row) { z.x1 = p.x; } else gs.push({g, row:p.row, x0:p.x, x1:p.x}); });
+    gs.forEach(z => { const lo = Math.min(z.x0, z.x1), hi = Math.max(z.x0, z.x1), wd = hi - lo + G.s * 0.9, ch = Math.floor(wd / 6.2); if (ch < 4) return; s += `<text x="${(lo + hi) / 2}" y="${G.rows[z.row].y - o.r0 - o.r1 - 9}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${NTXT}">${esc(jClip(z.g, ch))}</text>`; });
+  }
+  // start and complete
+  s += `<circle cx="${G.rows[0].x0}" cy="${G.rows[0].y}" r="${o.big ? 8 : 6}" fill="${NAXIS}"/><text x="${G.rows[0].x0}" y="${G.rows[0].y + (o.big ? 26 : 19)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${NAXIS}" letter-spacing=".06em">START</text>`;
+  s += `<circle cx="${last.x1}" cy="${last.y}" r="${o.big ? 9 : 7}" fill="${allDone ? NEON : '#fff'}" stroke="${NAXIS}" stroke-width="2.5"/>` + (allDone ? `<text x="${last.x1}" y="${last.y + 4}" text-anchor="middle" font-size="${o.big ? 12 : 9}" font-weight="700" fill="#fff">✓</text>` : '') + `<text x="${Math.min(W - 30, Math.max(30, last.x1))}" y="${last.y + (o.big ? 28 : 20)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${NAXIS}" letter-spacing=".06em">COMPLETE</text>`;
+  // activities
+  list.forEach((a, i) => {
+    const p = G.pts[i], r = rd(a), x = st[i];
+    const fill = x === 'done' ? NEON : x === 'started' ? `url(#jh${u})` : '#fff', stroke = x === 'not started' || x === '' ? '#8f9bb8' : NEON;
+    if (i === c) s += `<circle class="jnow" cx="${p.x}" cy="${p.y}" r="${r + 5}" fill="none" stroke="#ff7a00" stroke-width="3.5"/>`;
+    s += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
+    if (jAhead(a)) s += `<circle cx="${p.x + r * 0.8}" cy="${p.y - r * 0.8}" r="${o.big ? 4.2 : 3.2}" fill="#dc2f4f" stroke="#fff" stroke-width="1.5"/>`;
+    const cs = acCs(a), stTxt = x === 'done' ? 'Done' : x === 'started' ? 'Started (counts half)' : 'Not started';
+    s += `<circle cx="${p.x}" cy="${p.y}" r="${r + 6}" fill="transparent" data-tip="${esc(jTxt(a) + '\n' + (a.grp || '') + '\nBudget ' + inr(a.budget) + '\n' + stTxt + (a.statusOn ? ' · marked ' + dshort(a.statusOn) : '') + '\n' + (cs === null || cs === undefined ? 'Cost not entered' : 'Cost ' + inr(cs) + (jAhead(a) ? ' — ahead of work' : '')) + (i === c ? '\n▶ Current stage' : ''))}"/>`;
+  });
+  if (o.big && c < n) {
+    const p = G.pts[c], tx = 'NOW · ' + jClip(jTxt(list[c]), 44), wd = tx.length * 6.3 + 18, px = Math.min(W - wd - 6, Math.max(6, p.x - wd / 2)), py = p.y + o.r0 + o.r1 + 14;
+    s += `<rect x="${px}" y="${py}" width="${wd}" height="22" rx="11" fill="#fff4e8" stroke="#ff7a00"/><text x="${px + wd / 2}" y="${py + 15}" text-anchor="middle" font-size="11" font-weight="700" fill="#b34700">${esc(tx)}</text>`;
+  }
+  return {svg:s + '</svg>', cur:c < n ? list[c] : null, n, done:st.filter(x => x === 'done').length, started:st.filter(x => x === 'started').length};
+}
+function jBars(a, sm) {
+  const bar = (lab, f, col, val) => `<div class="jb"><span>${lab}</span><div class="t"><i style="width:${Math.max(0, Math.min(100, f)).toFixed(1)}%;background:${col}"></i></div><span class="v">${val}</span></div>`;
+  let h = bar('Work done', a.budget ? a.earned / a.budget * 100 : 0, NEON, `${cr1(a.earned)} of ${cr1(a.budget)} budget`);
+  if (a.costN) {
+    h += bar('Cost spent', a.budgetCosted ? a.cost / a.budgetCosted * 100 : 0, a.gap > 0 ? '#dc2f4f' : '#16a361', `${cr1(a.cost)} on ${a.costN} costed`);
+    h += `<div class="fnote" style="margin:2px 0 0">${a.gap > 0 ? `<b style="color:var(--red)">${cr1(a.gap)} spent beyond the work done</b>` : '<b style="color:var(--grn)">Spending is within the work done</b>'} on those ${a.costN} activities (their work done ${cr1(a.earnedCosted)}, their budget ${cr1(a.budgetCosted)}).</div>`;
+  } else h += `<div class="fnote" style="margin:2px 0 0">Cost per activity not entered yet, so wastage cannot be read.</div>`;
+  return h;
+}
+function journeyLegend() {
+  const dot = (f, st) => `<svg width="16" height="16" viewBox="0 0 16 16"><defs><linearGradient id="jl${st}" x1="0" x2="1"><stop offset="50%" stop-color="${NEON}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs><circle cx="8" cy="8" r="6" fill="${f}" stroke="${f === '#fff' ? '#8f9bb8' : NEON}" stroke-width="2"/></svg>`;
+  return `<div class="jlg"><span>${dot(NEON, 'd')}Done</span><span>${dot('url(#jlh)', 'h').replace('jl' + 'h', 'jlh')}Started (half)</span><span>${dot('#fff', 'n')}Not started</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle class="jnow" cx="9" cy="9" r="6" fill="none" stroke="#ff7a00" stroke-width="3"/></svg>Current stage (blinking)</span><span><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="#dc2f4f"/></svg>Cost ahead of work</span><span>Bigger dot = bigger budget</span></div>`;
+}
+function journeyCard(list, big, key) {
+  list = list.slice().sort((x, y) => x.month.localeCompare(y.month) || x.seq - y.seq);
+  const o = big ? {W:980, per:10, xl:76, xr:896, rg:112, top:50, bot:74, r0:5, r1:6, big:true} : {W:470, per:Math.min(16, Math.max(9, Math.ceil(list.length / 3))), xl:42, xr:424, rg:58, top:26, bot:34, r0:3.5, r1:3.5, big:false};
+  const J = journeySvg(list, o), a = acAgg(list);
+  const head = `<div class="jhd"><b>${key ? esc(towLabel(key)) : 'Progress line'}</b><span>${J.n} activities · <b style="color:${C_ACH}">${J.done}</b> done · ${J.started} started · ${J.n - J.done - J.started} not started</span></div>`;
+  const now = J.cur ? `<div class="jnowtx"><b>Now:</b> ${esc(jClip(jTxt(J.cur), big ? 120 : 60))}${J.cur.grp ? ' <span class="fnote">(' + esc(String(J.cur.grp).split(' › ')[0]) + ')</span>' : ''}</div>` : `<div class="jnowtx"><b style="color:var(--grn)">All activities are done.</b></div>`;
+  return `<div class="jcard${big ? '' : ' sm clk'}"${big ? '' : ` data-cdp="T|${esc(key)}" title="Open this tower"`}>${head}${J.svg}${big ? '' : now}${jBars(a, !big)}</div>`;
+}
 function cdWork() {
   const sc = cdScope();
   let h = `<div style="height:22px"></div><div class="stitle">Cost vs work done <span class="fnote">Activity level · work done = budget of activities marked done (Started counts half)</span></div><div class="box pad">`;
@@ -1537,21 +1621,33 @@ function cdWork() {
   if (!list.length) return h + `<div class="mut" style="font-size:13px">No activities for this selection. Activity lists exist for ${esc(acMonths().map(mlabel).join(', '))}.</div></div>`;
   const t = acAgg(list), pd = t.budget ? t.earned / t.budget * 100 : 0;
   h += `<div class="cdtxt" style="margin:0 0 12px">Of a working target of <b>${cr1(t.budget)}</b>, work worth <b>${cr1(t.earned)}</b> (<b>${pd.toFixed(0)}%</b>) is done${t.costN ? ` and <b>${cr1(t.cost)}</b> has been spent. ` + (t.gap > 0 ? `Net, spending is ahead of the work done by <b style="color:var(--red)">${cr1(t.gap)}</b>.` : 'Spending is within the value of work done.') + ` <span class="fnote">Cost entered for ${t.costN} of ${t.n} activities.</span>` : '. <span class="fnote">Cost per activity has not been entered yet, so waste cannot be read.</span>'}</div>`;
-  // grouping: department → projects, project → towers, tower → activity groups
-  const key = cd.level === 'DEPT' ? (a => a.project) : cd.level === 'PROJECT' ? (a => a.building) : (a => String(a.grp || a.activity).split(' › ')[0]);
-  const lab = cd.level === 'PROJECT' ? towLabel : (x => x), gs = [];
-  list.forEach(a => { const k = key(a); let g = gs.find(x => x.k === k); if (!g) { g = {k, list:[]}; gs.push(g); } g.list.push(a); });
-  const rows = gs.map(g => { const a = acAgg(g.list); return {k:g.k, a, done:a.budget ? a.earned / a.budget * 100 : 0, cost:a.budgetCosted ? a.cost / a.budgetCosted * 100 : null}; }).sort((x, y) => (y.a.gap || 0) - (x.a.gap || 0) || x.done - y.done);
-  const mx = Math.max(100, ...rows.map(r => r.cost || 0));
-  let left = `<div class="fnote" style="margin-bottom:6px">Bar = work done as % of working target · ◆ = cost spent as % of the target of the activities costed</div>`;
-  rows.slice(0, 14).forEach(r => {
-    const flag = r.a.gap !== null && r.a.gap > 0;
-    left += `<div class="rk" data-tip="${esc(lab(r.k) + '\nWork done ' + cr1(r.a.earned) + ' of ' + cr1(r.a.budget) + '\nCost ' + (r.a.costN ? cr1(r.a.cost) : 'not entered') + (r.a.gap !== null ? '\n' + (flag ? 'Cost ahead of work ' : 'Within work done by ') + cr1(Math.abs(r.a.gap)) : ''))}"><span class="rkn">${esc(lab(r.k))}</span><div class="rkt"><i style="width:${Math.min(100, r.done / mx * 100)}%;background:${C_ACH}"></i><s style="left:${100 / mx * 100}%"></s>${r.cost !== null ? `<b style="left:${Math.min(100, r.cost / mx * 100)}%;border-color:${flag ? 'var(--red)' : 'var(--grn)'}"></b>` : ''}</div><span class="rkv" style="width:175px;color:${flag ? 'var(--red)' : 'var(--txt)'}">${r.done.toFixed(0)}% done${r.a.gap !== null ? (flag ? ' · ' + cr1(r.a.gap) + ' ahead' : '') : ''}</span></div>`;
-  });
-  if (rows.length > 14) left += `<div class="fnote">… and ${rows.length - 14} more. Pick a project above to narrow down.</div>`;
   const wk = acWeekly(list), anyMark = wk.some(w => w.done || w.st);
-  const right = `<div class="fnote" style="margin-bottom:6px">Work done each week, as % of working target</div>` + (anyMark ? chartWeekly(wk) : '<div class="mut" style="font-size:13px">The weekly line appears after Admin makes the first weekly marks.</div>');
-  h += `<div class="tc" style="grid-template-columns:1.1fr 1fr;margin-bottom:12px"><div>${left}</div><div>${right}</div></div>`;
+  const wkHtml = `<div class="fnote" style="margin-bottom:6px">Work done each week, as % of working target</div>` + (anyMark ? chartWeekly(wk) : '<div class="mut" style="font-size:13px">The weekly line appears after Admin makes the first weekly marks.</div>');
+  if (cd.level !== 'DEPT') {
+    h += journeyLegend();
+    if (cd.level === 'TOWER') h += journeyCard(list, true, null);
+    else {
+      const tw = []; list.forEach(a => { let g = tw.find(x => x.k === a.building); if (!g) { g = {k:a.building, list:[]}; tw.push(g); } g.list.push(a); });
+      tw.sort((x, y) => acAgg(y.list).gap - acAgg(x.list).gap || 0);
+      h += `<div class="fnote" style="margin-bottom:8px">One line per tower. Click a tower to open it in full.</div><div class="jgrid">${tw.map(g => journeyCard(g.list, false, g.k)).join('')}</div>`;
+    }
+    h += `<div style="height:14px"></div><div class="jwk">` + wkHtml + `</div>` + `<div style="height:8px"></div>`;
+  } else {
+    // grouping: department → projects, project → towers, tower → activity groups
+    const key = cd.level === 'DEPT' ? (a => a.project) : cd.level === 'PROJECT' ? (a => a.building) : (a => String(a.grp || a.activity).split(' › ')[0]);
+    const lab = cd.level === 'PROJECT' ? towLabel : (x => x), gs = [];
+    list.forEach(a => { const k = key(a); let g = gs.find(x => x.k === k); if (!g) { g = {k, list:[]}; gs.push(g); } g.list.push(a); });
+    const rows = gs.map(g => { const a = acAgg(g.list); return {k:g.k, a, done:a.budget ? a.earned / a.budget * 100 : 0, cost:a.budgetCosted ? a.cost / a.budgetCosted * 100 : null}; }).sort((x, y) => (y.a.gap || 0) - (x.a.gap || 0) || x.done - y.done);
+    const mx = Math.max(100, ...rows.map(r => r.cost || 0));
+    let left = `<div class="fnote" style="margin-bottom:6px">Bar = work done as % of working target · ◆ = cost spent as % of the target of the activities costed</div>`;
+    rows.slice(0, 14).forEach(r => {
+      const flag = r.a.gap !== null && r.a.gap > 0;
+      left += `<div class="rk" data-tip="${esc(lab(r.k) + '\nWork done ' + cr1(r.a.earned) + ' of ' + cr1(r.a.budget) + '\nCost ' + (r.a.costN ? cr1(r.a.cost) : 'not entered') + (r.a.gap !== null ? '\n' + (flag ? 'Cost ahead of work ' : 'Within work done by ') + cr1(Math.abs(r.a.gap)) : ''))}"><span class="rkn">${esc(lab(r.k))}</span><div class="rkt"><i style="width:${Math.min(100, r.done / mx * 100)}%;background:${C_ACH}"></i><s style="left:${100 / mx * 100}%"></s>${r.cost !== null ? `<b style="left:${Math.min(100, r.cost / mx * 100)}%;border-color:${flag ? 'var(--red)' : 'var(--grn)'}"></b>` : ''}</div><span class="rkv" style="width:175px;color:${flag ? 'var(--red)' : 'var(--txt)'}">${r.done.toFixed(0)}% done${r.a.gap !== null ? (flag ? ' · ' + cr1(r.a.gap) + ' ahead' : '') : ''}</span></div>`;
+    });
+    if (rows.length > 14) left += `<div class="fnote">… and ${rows.length - 14} more. Pick a project above to narrow down.</div>`;
+    const right = wkHtml;
+    h += `<div class="tc" style="grid-template-columns:1.1fr 1fr;margin-bottom:12px"><div>${left}</div><div>${right}</div></div>`;
+  }
   // activities where cost runs ahead of work
   const lines = list.map(a => { const c = a.cost; if (c === null) return null; const e = a.budget * acCredit(a.status); return {a, gap:c - e, e, c}; }).filter(x => x && x.gap > 1).sort((x, y) => y.gap - x.gap).slice(0, 6);
   if (lines.length) h += `<div class="fnote" style="margin:6px 0 4px">Activities where cost is ahead of work, largest first</div><table><thead><tr><th>Activity</th><th style="text-align:left">Tower</th><th>Cost spent</th><th>Work done</th><th>Ahead by</th></tr></thead><tbody>${lines.map(x => `<tr><td style="white-space:normal">${esc(x.a.activity)}${x.a.sub ? ' · ' + esc(x.a.sub) : ''}</td><td style="text-align:left">${esc(x.a.project)} · ${esc(towLabel(x.a.building))}</td><td>${cr1(x.c)}</td><td>${cr1(x.e)}</td><td class="bad">${cr1(x.gap)}</td></tr>`).join('')}</tbody></table>`;
