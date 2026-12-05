@@ -61,15 +61,21 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .mc small{display:block;color:var(--mut);font-size:10px}
 .mc input{width:130px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 7px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}
 .mc input:focus{outline:none;border-color:var(--acc)}.mc input.dirty{border-color:var(--acc);background:#fff8ec}
-.neon{background:radial-gradient(1200px 380px at 50% 0%,#12204a 0%,#0a0f1f 62%) #0a0f1f;border-color:#1d2c58;box-shadow:0 0 0 1px rgba(34,232,255,.14),0 0 32px rgba(34,232,255,.12)}
-.neon .seg{background:transparent;border-color:#26375f}.neon .seg button{background:transparent;color:#8fa0c8}.neon .seg button+button{border-left-color:#26375f}.neon .seg button.on{background:#22e8ff;color:#04101a;font-weight:600;box-shadow:0 0 14px rgba(34,232,255,.55)}
-.neon .fnote,.neon .lg{color:#8fa0c8}.neon .cdtxt{color:#dbe6ff}.neon .cdtxt b{color:#fff}.neon .btn.ghost{background:transparent;border-color:#26375f;color:#8fa0c8}
-.neon input[type=range],.neon input[type=checkbox]{accent-color:#22e8ff}.neon .msg{color:#8fa0c8}
+.neon{background:linear-gradient(180deg,#ffffff 0%,#f2f8ff 100%);border-color:#cfe3fb;box-shadow:0 0 0 1px rgba(0,180,255,.10),0 4px 28px rgba(0,180,255,.16)}
+.neon input[type=range],.neon input[type=checkbox]{accent-color:#00b4ff}
+.neon>.cdbar:first-child{margin-bottom:8px}.neon .mbar{margin-bottom:14px}
 .lg i.ln{width:22px;height:0;border-radius:0;background:none;vertical-align:middle;margin-right:6px}
 .nhv .nch{opacity:0;transition:opacity .12s}.nhv:hover .nch{opacity:1}
 .npulse{transform-box:fill-box;transform-origin:center;animation:npulse 1.8s ease-out infinite}
 @keyframes npulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
 @media(prefers-reduced-motion:reduce){.npulse{animation:none;opacity:0}}
+.acst{display:inline-flex;border:1px solid var(--bd);border-radius:7px;overflow:hidden;background:#fff}
+.acst button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:11px;cursor:pointer;color:var(--mut);white-space:nowrap}.acst button+button{border-left:1px solid var(--bd)}
+.acst button.on.n{background:#e7ebf3;color:var(--txt)}.acst button.on.s{background:var(--acc);color:#fff}.acst button.on.d{background:var(--grn);color:#fff}
+.acg td{background:#f0f3f9!important;font-weight:600;color:var(--acc2);font-size:12px}.acg a{color:var(--acc);font-weight:600;margin-left:12px;font-size:11px}
+.acc{width:128px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 7px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}.acc.dirty{border-color:var(--acc);background:#fff8ec}.acc:focus{outline:none;border-color:var(--acc)}
+.acr{cursor:pointer}.acr:hover{background:rgba(201,122,10,.05)}.acr.sel{background:rgba(201,122,10,.10)}
+.acp td{background:#f7f9fc;font-weight:700}
 .cdbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .seg{display:inline-flex;border:1px solid var(--bd);border-radius:9px;overflow:hidden;background:#fff}
 .seg button{border:0;background:#fff;padding:7px 14px;font:inherit;font-size:12px;letter-spacing:.5px;cursor:pointer;color:var(--mut)}.seg button+button{border-left:1px solid var(--bd)}.seg button.on{background:var(--acc);color:#fff}
@@ -220,6 +226,8 @@ async function api(action, payload) {
 // QMAP[q] = {meta, months[], projects:[{name, buildings:[{name, plan:{m:n}, ach:{m:n}}]}]}
 function build(d) {
   DATA = d; QMAP = {};
+  ACTS = (d.activities || []).map(r => ({id:r.id, month:r.month, project:r.project, building:r.building, grp:r.grp, activity:r.activity, sub:r.sub, planned:r.plannedTxt, budget:+r.budget || 0, seq:+r.seq || 0, status:r.status || '', statusOn:r.statusOn, statusBy:r.statusBy, cost:(r.cost === '' || r.cost == null) ? null : +r.cost})).sort((a, b) => a.seq - b.seq);
+  ACTLOG = d.actLog || [];
   d.quarters.forEach(q => { QMAP[q.quarter] = {meta:q, months:String(q.months).split(',').filter(Boolean), projects:[], pi:{}}; });
   const get = (q, p, b) => {
     const Q = QMAP[q]; if (!Q) return null;
@@ -260,8 +268,9 @@ function render() {
   const fys = pickFY();
   const qs = VQ().map(q => q.quarter);
   if (curQ === null && isCeoR()) curQ = 'REVIEW';
-  if (curQ !== 'FY' && curQ !== 'REVIEW' && curQ !== 'CASH' && curQ !== 'SET' && !(QMAP[curQ] && QMAP[curQ].meta.fy === curFY)) curQ = qs[qs.length - 1];
+  if (curQ !== 'FY' && curQ !== 'REVIEW' && curQ !== 'CASH' && curQ !== 'SET' && curQ !== 'ACT' && !(QMAP[curQ] && QMAP[curQ].meta.fy === curFY)) curQ = qs[qs.length - 1];
   if (curQ === 'SET' && !canSet()) curQ = qs[qs.length - 1];
+  if (curQ === 'ACT' && !(ACTS.length || isAdm())) curQ = qs[qs.length - 1];
   $('hsub').textContent = String(curFY).replace(/^FY/, 'FY ') + ' · Signed-off cost plan vs achievement · All projects';
   let h = '';
   if (isCeoR() && curQ !== 'SET' && pendingReqs().length) h += `<div class="qnote" style="border-color:var(--acc)"><b>${pendingReqs().length} target change${pendingReqs().length === 1 ? '' : 's'} waiting for your approval.</b> <button class="btn pri" data-goset="1" style="margin-left:10px;padding:5px 14px">Review now</button></div>`;
@@ -273,8 +282,8 @@ function render() {
     const m = QMAP[q].meta, t = qTot(q);
     h += `<button class="tab${curQ === q ? ' ac' : ''}" data-q="${esc(q)}"><b>${esc(q)}</b><span>${esc(String(m.label).replace(/^Q\d\s*·\s*/, ''))} · ${t.has ? pfmt(pct(t.ach, t.plan)) + ' achieved' : 'achieved not entered'}</span></button>`;
   });
-  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>${esc(String(curFY).replace(/^FY/, 'FY '))} · all quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button>${isCeoR() ? '' : revTab}${canSet() ? `<button class="tab${curQ === 'SET' ? ' ac' : ''}" data-q="SET"><b>${isCeoR() ? 'Target approvals' : 'Set targets'}</b><span>${isCeoR() ? (pendingReqs().length ? pendingReqs().length + ' waiting for you' : 'Nothing waiting') : 'Admin · needs CEO approval'}</span></button>` : ''}</div>`;
-  h += curQ === 'SET' ? renderSet() : curQ === 'REVIEW' ? (isCeoR() ? renderCeoDash() : renderReview()) : curQ === 'CASH' ? renderCash() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
+  h += `<button class="tab${curQ === 'FY' ? ' ac' : ''}" data-q="FY"><b>Full year</b><span>${esc(String(curFY).replace(/^FY/, 'FY '))} · all quarters</span></button><button class="tab${curQ === 'CASH' ? ' ac' : ''}" data-q="CASH"><b>Spend vs Collections</b><span>Cash cover · by project</span></button>${(ACTS.length || isAdm()) ? `<button class="tab${curQ === 'ACT' ? ' ac' : ''}" data-q="ACT"><b>Activities</b><span>${isAdm() ? 'Weekly marks · cost per activity' : 'Work done vs cost'}</span></button>` : ''}${isCeoR() ? '' : revTab}${canSet() ? `<button class="tab${curQ === 'SET' ? ' ac' : ''}" data-q="SET"><b>${isCeoR() ? 'Target approvals' : 'Set targets'}</b><span>${isCeoR() ? (pendingReqs().length ? pendingReqs().length + ' waiting for you' : 'Nothing waiting') : 'Admin · needs CEO approval'}</span></button>` : ''}</div>`;
+  h += curQ === 'ACT' ? renderActivities() : curQ === 'SET' ? renderSet() : curQ === 'REVIEW' ? (isCeoR() ? renderCeoDash() : renderReview()) : curQ === 'CASH' ? renderCash() : curQ === 'FY' ? renderFY(qs) : renderQ(curQ);
   $('app').innerHTML = h;
   updateSave();
 }
@@ -806,7 +815,7 @@ $('app').addEventListener('change', e => {   // tidy formatting after typing
 });
 $('app').addEventListener('click', e => {
   const tab = e.target.closest('.tab');
-  if (tab) { if ((Object.keys(edits).length || setDirty) && !confirm('You have unsaved changes. Discard them?')) return; edits = {}; setDirty = false; setRows = null; curQ = tab.dataset.q; render(); return; }
+  if (tab) { if ((Object.keys(edits).length || setDirty || Object.keys(acEdits).length) && !confirm('You have unsaved changes. Discard them?')) return; edits = {}; acEdits = {}; setDirty = false; setRows = null; curQ = tab.dataset.q; render(); return; }
   const pj = e.target.closest('tr.pj');
   if (pj) { const k = curQ + '|' + pj.dataset.p; open[k] = !open[k]; render(); }
 });
@@ -1094,7 +1103,7 @@ const crTick = top => v => (v / 1e7).toFixed(top >= 5e7 ? 0 : 1);
 const tipRow = (m, r) => mlabel(m) + '\nPlan ' + cr1(r.plan) + (r.ach !== null ? '\nAchieved ' + cr1(r.ach) + (r.plan > 0 ? ' (' + (r.ach / r.plan * 100).toFixed(0) + '% of plan)' : '') : r.fc !== null ? '\nForecast ' + cr1(r.fc) + ' (not entered yet)' : '\nNot entered');
 
 // Neon line graph: time on X, achieved cost on Y (plan = faint reference line, forecast = dashed)
-const NEON = '#22e8ff', NPLAN = '#8a97c2', NTXT = '#8fa0c8', NGRID = 'rgba(138,151,194,.16)';
+const NEON = '#00b4ff', NPLAN = '#8f9bb8', NTXT = '#5b6785', NGRID = '#e3e9f5', NAXIS = '#1c2433', NBG = '#ffffff';
 function chartNeon(rows, fc, view) {
   let P = [];
   if (view === 'Q') {
@@ -1118,12 +1127,12 @@ function chartNeon(rows, fc, view) {
   let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Achieved cost over time, with plan for reference"><defs>
     <filter id="ng" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="4" result="b1"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="b2"/><feMerge><feMergeNode in="b1"/><feMergeNode in="b1"/><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <filter id="ngs" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    <linearGradient id="nga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${NEON}" stop-opacity=".38"/><stop offset="1" stop-color="${NEON}" stop-opacity="0"/></linearGradient></defs>`;
+    <linearGradient id="nga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${NEON}" stop-opacity=".30"/><stop offset="1" stop-color="${NEON}" stop-opacity="0"/></linearGradient></defs>`;
   s += `<text x="${L - 8}" y="14" text-anchor="end" font-size="10" fill="${NTXT}">₹ Cr</text>`;
   for (let k = 0; k <= 4; k++) { const v = top * k / 4, y = T + (H - T - B) * (1 - k / 4); s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${NGRID}"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="${NTXT}">${crTick(top)(v)}</text>`; }
-  s += `<line x1="${L}" x2="${L}" y1="${T - 6}" y2="${base}" stroke="#c9d6ff" stroke-width="2" stroke-linecap="round"/><line x1="${L}" x2="${W - R + 14}" y1="${base}" y2="${base}" stroke="#c9d6ff" stroke-width="2" stroke-linecap="round"/>`;
-  P.forEach((x, i) => { s += `<text x="${X(i)}" y="${H - 24}" text-anchor="middle" font-size="11" fill="${NTXT}">${esc(x.lab)}${x.sub ? ` <tspan fill="#5d6c97" font-size="9.5">${esc(x.sub)}</tspan>` : ''}</text>`; });
-  s += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#5d6c97" letter-spacing="1.5">TIME →</text>`;
+  s += `<line x1="${L}" x2="${L}" y1="${T - 6}" y2="${base}" stroke="${NAXIS}" stroke-width="2" stroke-linecap="round"/><line x1="${L}" x2="${W - R + 14}" y1="${base}" y2="${base}" stroke="${NAXIS}" stroke-width="2" stroke-linecap="round"/>`;
+  P.forEach((x, i) => { s += `<text x="${X(i)}" y="${H - 24}" text-anchor="middle" font-size="11" fill="${NTXT}">${esc(x.lab)}${x.sub ? ` <tspan fill="#8a95b0" font-size="9.5">${esc(x.sub)}</tspan>` : ''}</text>`; });
+  s += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#8a95b0" letter-spacing="1.5">TIME →</text>`;
   const pl = P.map((x, i) => [X(i), Y(x.plan)]), ap = [], fp = []; let la = -1;
   P.forEach((x, i) => { if (x.ach !== null) { ap.push([X(i), Y(x.ach)]); la = i; } });
   if (la >= 0) fp.push([X(la), Y(P[la].ach)]); P.forEach((x, i) => { if (x.fc !== null && (x.ach === null || i === la)) fp.push([X(i), Y(x.fc)]); });
@@ -1133,10 +1142,10 @@ function chartNeon(rows, fc, view) {
   if (ap.length > 1) s += `<polygon fill="url(#nga)" points="${ap[0][0]},${base} ${poly(ap)} ${ap[ap.length - 1][0]},${base}"/>`;
   if (fp.length > 1) s += `<polyline fill="none" stroke="${NEON}" stroke-width="2.2" stroke-dasharray="7 6" stroke-linecap="round" opacity=".9" filter="url(#ngs)" points="${poly(fp)}"/>`;
   if (ap.length > 1) s += `<polyline fill="none" stroke="${NEON}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" filter="url(#ng)" points="${poly(ap)}"/>`;
-  ap.forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="5" fill="#0a0f1f" stroke="${NEON}" stroke-width="2.4" filter="url(#ngs)"/>`; });
-  fp.slice(la >= 0 ? 1 : 0).forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="4.2" fill="#0a0f1f" stroke="${NEON}" stroke-width="1.8" stroke-dasharray="2 2" opacity=".95"/>`; });
+  ap.forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="5" fill="${NBG}" stroke="${NEON}" stroke-width="2.4" filter="url(#ngs)"/>`; });
+  fp.slice(la >= 0 ? 1 : 0).forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="4.2" fill="${NBG}" stroke="${NEON}" stroke-width="1.8" stroke-dasharray="2 2" opacity=".95"/>`; });
   if (la >= 0) s += `<circle class="npulse" cx="${ap[ap.length - 1][0]}" cy="${ap[ap.length - 1][1]}" r="5" fill="none" stroke="${NEON}" stroke-width="1.5"/>`;
-  if (la >= 0) { const q = ap[ap.length - 1]; s += `<text x="${Math.min(q[0], W - R - 4)}" y="${q[1] - 14}" text-anchor="${q[0] > W - 90 ? 'end' : 'middle'}" font-size="12" font-weight="700" fill="${NEON}" stroke="#0a0f1f" stroke-width="4" paint-order="stroke">${esc(cr1(P[la].ach))}</text>`; }
+  if (la >= 0) { const q = ap[ap.length - 1]; s += `<text x="${Math.min(q[0], W - R - 4)}" y="${q[1] - 14}" text-anchor="${q[0] > W - 90 ? 'end' : 'middle'}" font-size="12" font-weight="700" fill="${NEON}" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(cr1(P[la].ach))}</text>`; }
   P.forEach((x, i) => { s += `<g class="nhv"><line class="nch" x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${base}" stroke="${NEON}" stroke-opacity=".5" stroke-dasharray="3 4"/><rect x="${X(i) - hw / 2}" y="${T - 6}" width="${hw}" height="${H - T - B + 6}" fill="transparent" style="cursor:pointer" ${x.att} data-tip="${esc(x.tip)}"/></g>`; });
   return s + '</svg>';
 }
@@ -1193,9 +1202,10 @@ function cdWhatTxt(M, rows) {
 function cdMain(M, rows) {
   const v = (k, t) => `<button class="${cd.view === k ? 'on' : ''}" data-cdv="${k}">${t}</button>`;
   let h = `<div class="stitle">${cd.level === 'DEPT' ? 'Engineering department' : esc(cd.project) + (cd.level === 'TOWER' ? ' · ' + esc(towLabel(cd.tower)) : '')} <span class="fnote">Achieved cost over time · click a point to focus</span></div><div class="box pad neon">
+    ${cdControls()}
     <div class="cdbar" style="margin-bottom:6px"><div class="seg">${v('C', 'Running total')}${v('M', 'Month by month')}${v('Q', 'Quarter by quarter')}</div>
     <label class="fnote" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cdFc"${cd.fc ? ' checked' : ''}> Show forecast</label>
-    <span class="lg" style="margin:0 0 0 auto"><span><i class="ln" style="border-top:2px dotted #8a97c2"></i>Plan</span><span><i class="ln" style="border-top:3px solid #22e8ff;box-shadow:0 0 8px #22e8ff"></i>Achieved</span><span><i class="ln" style="border-top:2px dashed #22e8ff"></i>Forecast</span></span></div>
+    <span class="lg" style="margin:0 0 0 auto"><span><i class="ln" style="border-top:2px dotted #8f9bb8"></i>Plan</span><span><i class="ln" style="border-top:3px solid #00b4ff;box-shadow:0 0 8px #00b4ff"></i>Achieved</span><span><i class="ln" style="border-top:2px dashed #00b4ff"></i>Forecast</span></span></div>
     <div id="cdChart">${cdChart(M, rows)}</div>`;
   if (M.demo !== null) h += `<div class="cdwhat"><div style="flex:1;min-width:240px"><label class="fnote" for="cdPace" style="display:block;margin-bottom:2px">What if the pace from here changes?</label><input type="range" id="cdPace" min="40" max="130" step="1" value="${Math.round(cd.pace !== null ? cd.pace : M.demo * 100)}" style="width:100%"></div><button class="btn ghost" data-cdreset="1" style="${cd.pace !== null ? '' : 'visibility:hidden'}">Back to ${Math.round(M.demo * 100)}%</button></div><div class="cdtxt" id="cdWhat">${cdWhatTxt(M, rows)}</div>`;
   return h + '</div>';
@@ -1257,9 +1267,9 @@ function cdAttention() {
 function cdInner() {
   cdFix();
   const M = cdModel(monthSeries(cdScope().pf, cdScope().tw), cd.pace), rows = cdRows(M);
-  return cdControls() + `<div id="cdKpi">${cdKpi(M, rows)}</div>` + cdMain(M, rows)
+  return `<div id="cdKpi">${cdKpi(M, rows)}</div>` + cdMain(M, rows)
     + `<div style="height:22px"></div><div class="tc" style="grid-template-columns:1.15fr 1fr"><div><div class="stitle">Progress trend <span class="fnote">Achieved as % of plan · dashed = forecast</span></div><div class="box pad">${chartTrend(rows, M, cd.fc)}</div></div><div>${cdRank(M)}</div></div>`
-    + cdChallenges();
+    + cdWork() + cdChallenges();
 }
 function renderCeoDash() {
   const A = rvAnalyse();
@@ -1298,6 +1308,256 @@ $('app').addEventListener('input', e => { if (e.target.id === 'cdPace') { cd.pac
 document.addEventListener('mouseover', e => { const t = e.target.closest ? e.target.closest('[data-tip]') : null, tp = $('tip'); if (!t) { tp.style.display = 'none'; return; } tp.innerHTML = esc(t.dataset.tip).replace(/\n/g, '<br>'); tp.style.display = 'block'; });
 document.addEventListener('mousemove', e => { const tp = $('tip'); if (tp.style.display !== 'block') return; const w = tp.offsetWidth; tp.style.left = Math.min(e.clientX + 14, window.innerWidth - w - 8) + 'px'; tp.style.top = (e.clientY + 16) + 'px'; });
 
+// ─── ACTIVITIES (weekly progress · cost per activity · cost vs work done) ─────
+let ACTS = [], ACTLOG = [], acMonth = null, acTow = null, acEdits = {}, acImp = null, acOn = '';
+const acCredit = s => s === 'done' ? 1 : s === 'started' ? 0.5 : 0;
+const acSt = a => (acEdits[a.id] && acEdits[a.id].status !== undefined) ? acEdits[a.id].status : a.status;
+const acCs = a => (acEdits[a.id] && acEdits[a.id].cost !== undefined) ? acEdits[a.id].cost : a.cost;
+const acMonths = () => ACTS.map(a => a.month).filter((v, i, r) => r.indexOf(v) === i).sort();
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function acAgg(list) {
+  const t = {n:list.length, budget:0, earned:0, cost:0, costN:0, earnedCosted:0, budgetCosted:0, done:0, started:0};
+  list.forEach(a => {
+    const s = acSt(a), e = a.budget * acCredit(s), c = acCs(a);
+    t.budget += a.budget; t.earned += e;
+    if (s === 'done') t.done++; else if (s === 'started') t.started++;
+    if (c !== null && c !== undefined) { t.cost += c; t.costN++; t.earnedCosted += e; t.budgetCosted += a.budget; }
+  });
+  t.gap = t.costN ? t.cost - t.earnedCosted : null;     // cost ahead of work, read only where cost has been entered
+  return t;
+}
+function acRead(a) {
+  const c = acCs(a); if (c === null || c === undefined) return '';
+  const s = acSt(a), e = a.budget * acCredit(s);
+  if (s === 'done') return c > a.budget * 1.02 + 1 ? `<span class="chip bad">Over budget by ${inr(c - a.budget)}</span>` : '<span class="chip ok">Within budget</span>';
+  return c > e + 1 ? `<span class="chip warn">Cost ahead of work ${inr(c - e)}</span>` : '';
+}
+function acTowers(month) {
+  const o = [];
+  ACTS.filter(a => a.month === month).forEach(a => { const k = a.project + '|' + a.building; let x = o.find(y => y.k === k); if (!x) { x = {k, p:a.project, b:a.building, list:[]}; o.push(x); } x.list.push(a); });
+  return o;
+}
+function acPlanB(month, p, b) {
+  for (const q of DATA.quarters) { const Q = QMAP[q.quarter]; if (Q.months.indexOf(month) < 0) continue; const P = Q.pi[p], B = P && P.bi[b]; return B ? {B, Q} : null; }
+  return null;
+}
+function acSigned(month, p, b) { const x = acPlanB(month, p, b); return x ? (x.B.plan[month] || 0) + ('Q' in x.B.plan ? x.B.plan.Q / x.Q.months.length : 0) : null; }
+function acPmCost(month, p, b) { const x = acPlanB(month, p, b); if (!x) return null; if (month in x.B.ach) return x.B.ach[month]; return null; }
+// weekly history, rebuilt from the log of marks
+function acLogIdx() { const m = {}; ACTLOG.forEach(e => (m[e.activityId] = m[e.activityId] || []).push(e)); Object.keys(m).forEach(k => m[k].sort((a, b) => (a.asOn + a.at).localeCompare(b.asOn + b.at))); return m; }
+function statusAsOf(L, id, date) { let s = ''; (L[id] || []).forEach(e => { if (e.asOn <= date) s = e.newValue; }); return s; }
+function acWeekEnds(months) {
+  if (!months.length) return [];
+  const ms = months.slice().sort(), a = ms[0], z = ms[ms.length - 1];
+  const start = new Date(+a.slice(0, 4), +a.slice(5, 7) - 1, 1), mend = new Date(+z.slice(0, 4), +z.slice(5, 7), 0), now = new Date(), end = now < mend ? now : mend;
+  const out = [], d = new Date(start); d.setDate(d.getDate() + (7 - d.getDay()) % 7);   // first Sunday on or after the 1st
+  while (d < end && out.length < 60) { out.push(ymd(d)); d.setDate(d.getDate() + 7); }
+  out.push(ymd(end));
+  return out.filter((v, i, r) => r.indexOf(v) === i);
+}
+function acWeekly(list) {
+  const L = acLogIdx(), ends = acWeekEnds(list.map(a => a.month).filter((v, i, r) => r.indexOf(v) === i)), tb = list.reduce((s, a) => s + a.budget, 0);
+  return ends.map(d => { let done = 0, st = 0, earned = 0; list.forEach(a => { const s = statusAsOf(L, a.id, d); if (s === 'done') done++; else if (s === 'started') st++; earned += a.budget * acCredit(s); }); return {d, done, st, earned, pct:tb ? earned / tb * 100 : 0}; });
+}
+const dshort = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? (+m[3]) + ' ' + MON[+m[2] - 1] : s; };
+
+// ---- import
+function csvParse(t) {
+  t = t.replace(/^﻿/, ''); const rows = []; let r = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { r.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; r.push(f); f = ''; if (r.some(x => x !== '')) rows.push(r); r = []; }
+    else f += c;
+  }
+  if (f !== '' || r.length) { r.push(f); if (r.some(x => x !== '')) rows.push(r); }
+  return rows;
+}
+const acKnown = () => { const o = {}; DATA.targets.forEach(r => { o[r.project + '|' + r.building] = 1; }); return o; };
+function acLoad(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const T = csvParse(String(rd.result)), H = T[0].map(x => x.trim().toLowerCase()), ix = n => H.indexOf(n);
+      const miss = ['month', 'project', 'building', 'activity', 'budget'].filter(n => ix(n) < 0);
+      if (miss.length) throw new Error('The file is missing column(s): ' + miss.join(', '));
+      const gi = ix('group'), si = ix('sub-activity'), pi = ix('planned %');
+      const rows = T.slice(1).map((r, i) => {
+        const b = parseAmt(r[ix('budget')] || ''); if (b === '' || Number.isNaN(b)) throw new Error('Line ' + (i + 2) + ': budget is not a number');
+        const m = String(r[ix('month')] || '').trim(); if (!/^\d{4}-\d{2}$/.test(m)) throw new Error('Line ' + (i + 2) + ': month must look like 2026-12');
+        return {month:m, project:String(r[ix('project')] || '').trim(), building:String(r[ix('building')] || '').trim(), group:gi >= 0 ? String(r[gi] || '').trim() : '', activity:String(r[ix('activity')] || '').trim(), sub:si >= 0 ? String(r[si] || '').trim() : '', plannedTxt:pi >= 0 ? String(r[pi] || '').trim() : '', budget:b};
+      });
+      if (!rows.length) throw new Error('The file has no activity lines');
+      if (rows.length > 3000) throw new Error('The file has more than 3000 lines. Split it by month.');
+      acImp = {name:file.name, rows, map:{}};
+    } catch (err) { acImp = {name:file.name, err:err.message}; }
+    render();
+  };
+  rd.readAsText(file);
+}
+function acImportBox() {
+  const K = acKnown();
+  let h = `<details class="rvp" ${(!ACTS.length || acImp) ? 'open' : ''}><summary><span class="rvn">Import activity list</span><span class="fnote">CSV made from your Plan vs Achievement workbook · repeat for each month</span></summary><div class="rvb"><div class="frm" style="margin-top:10px"><div><label>CSV file</label><input type="file" id="acFile" accept=".csv,text/csv"></div></div>`;
+  if (acImp && acImp.err) h += `<div class="qnote" style="border-color:var(--red);margin-top:10px"><b style="color:var(--red)">${esc(acImp.name)}:</b> ${esc(acImp.err)}</div>`;
+  else if (acImp) {
+    const pairs = []; acImp.rows.forEach(r => { const k = r.project + '|' + r.building; if (pairs.indexOf(k) < 0) pairs.push(k); });
+    const unk = pairs.filter(k => !K[k]), tot = acImp.rows.reduce((s, r) => s + r.budget, 0), ms = acImp.rows.map(r => r.month).filter((v, i, a) => a.indexOf(v) === i);
+    h += `<div class="qnote" style="margin-top:10px"><b>${esc(acImp.name)}</b> · ${acImp.rows.length} activity lines · ${pairs.length} towers · ${esc(ms.map(mlabel).join(', '))} · working target <b>${cr(tot)}</b>${unk.length ? '' : '<br>Every tower matches the plan.'}</div>`;
+    if (unk.length) {
+      const all = Object.keys(K).sort((a, b) => a.localeCompare(b));
+      h += `<div class="fnote" style="margin:8px 0 4px">These towers are not in the plan under that name. Pick the plan tower each one belongs to (or skip it).</div><table class="sg"><thead><tr><th>In the file</th><th>Belongs to</th></tr></thead><tbody>${unk.map(k => { const pj = k.split('|')[0], opts = all.filter(x => x.split('|')[0] === pj).concat(all.filter(x => x.split('|')[0] !== pj)); return `<tr><td>${esc(k.replace('|', ' · '))}</td><td><select class="acmap fysel" data-k="${esc(k)}"><option value="">— choose —</option><option value="SKIP"${acImp.map[k] === 'SKIP' ? ' selected' : ''}>Skip these lines</option>${opts.map(x => `<option value="${esc(x)}"${acImp.map[k] === x ? ' selected' : ''}>${esc(x.replace('|', ' · '))}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table>`;
+    }
+    h += `<div class="frm" style="margin-top:12px"><button class="btn pri" id="acImpGo">Import ${acImp.rows.length} lines</button><button class="btn ghost" id="acImpCancel">Cancel</button><span class="fnote">Importing again updates budgets and keeps the marks and costs already entered.</span></div>`;
+  }
+  return h + '</div></details>';
+}
+async function acImport() {
+  const K = acKnown(), rows = [], unmapped = [];
+  acImp.rows.forEach(r => {
+    const k = r.project + '|' + r.building; let p = r.project, b = r.building;
+    if (!K[k]) { const m = acImp.map[k]; if (m === 'SKIP') return; if (!m) { if (unmapped.indexOf(k) < 0) unmapped.push(k); return; } const i = m.indexOf('|'); p = m.slice(0, i); b = m.slice(i + 1); }
+    rows.push(Object.assign({}, r, {project:p, building:b}));
+  });
+  if (unmapped.length) { toast('Choose a plan tower for: ' + unmapped.slice(0, 3).map(k => k.replace('|', ' · ')).join(', ') + (unmapped.length > 3 ? ' …' : '')); return; }
+  if (!rows.length) { toast('Nothing to import'); return; }
+  if (busy) return; busy = true;
+  try {
+    const d = await api('activitiesImport', {userId:user.id, pin, rows});
+    acImp = null; build(d); acMonth = acMonths().slice(-1)[0]; acTow = null; render();
+    toast('Imported: ' + d.imported.added + ' new, ' + d.imported.updated + ' updated' + (d.imported.removed ? ', ' + d.imported.removed + ' no longer in the file' : ''));
+  } catch (err) { toast('Not imported: ' + err.message); }
+  busy = false;
+}
+
+// ---- tab
+function acSet(id, patch) {
+  const a = ACTS.find(x => x.id === id); if (!a) return;
+  const e = Object.assign({}, acEdits[id], patch);
+  if (e.status !== undefined && e.status === a.status) delete e.status;
+  if (e.cost !== undefined && e.cost === a.cost) delete e.cost;
+  if (Object.keys(e).length) acEdits[id] = e; else delete acEdits[id];
+}
+function acBar() { const n = Object.keys(acEdits).length, b = $('acBar'); if (!b) return; b.classList.toggle('show', n > 0); $('acTxt').textContent = n + ' activit' + (n === 1 ? 'y' : 'ies') + ' changed, not saved yet'; }
+function renderActivities() {
+  const adm = isAdm(), canC = roleOk(), months = acMonths();
+  let h = `<div class="qnote"><b>Activities · weekly progress and cost</b><br>${adm ? 'Admin marks every activity <b>Not started</b>, <b>Started</b> (counts half) or <b>Done</b> each week and can type the cost spent. ' : canC ? 'Enter the cost spent on each activity. Admin marks the progress. ' : 'Read only. '}Work done = budget × (Done 100%, Started 50%). <b>Cost ahead of work</b> = cost spent − work done, read only where cost has been entered.</div>`;
+  if (adm) h += acImportBox();
+  if (!ACTS.length) return h + '<div class="msg">No activities yet.' + (adm ? ' Import your activity list above.' : ' Admin imports the activity list first.') + '</div>';
+  if (!acMonth || months.indexOf(acMonth) < 0) { const ym = todayStr().slice(0, 7); acMonth = months.indexOf(ym) >= 0 ? ym : months[months.length - 1]; }
+  const towers = acTowers(acMonth); if (!acTow || !towers.some(t => t.k === acTow)) acTow = towers[0].k;
+  const all = ACTS.filter(a => a.month === acMonth), T = acAgg(all);
+  h += `<div class="cdbar"><label class="fnote">Month <select id="acMonth" class="fysel">${months.map(m => `<option value="${m}"${m === acMonth ? ' selected' : ''}>${esc(mlabel(m))}</option>`).join('')}</select></label></div>`;
+  const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
+  h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr1(T.budget), T.n + ' activities in ' + mlabel(acMonth))}${tile('Work done', cr1(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target · ' + T.done + ' done, ' + T.started + ' started', C_ACH)}${tile('Cost entered', T.costN ? cr1(T.cost) : '—', T.costN ? 'for ' + T.costN + ' of ' + T.n + ' activities' : 'not entered yet')}${tile('Cost ahead of work', T.gap === null ? '—' : cr1(Math.abs(T.gap)), T.gap === null ? 'needs cost per activity' : T.gap > 0 ? 'spent more than the work done' : 'spend is within work done', T.gap === null ? '' : T.gap > 0 ? 'var(--red)' : 'var(--grn)')}</div>`;
+  // overview by tower
+  h += `<div class="stitle">Towers <span class="fnote">Click a tower to mark its activities · working target comes from your activity list and may include carry-over, so it can differ from the signed plan</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th><th>Signed plan</th><th>Working target</th><th>Work done</th><th>Cost (activities)</th><th>Cost ahead of work</th><th>Tower cost (PM)</th><th>Lines done</th></tr></thead><tbody>`;
+  const projs = towers.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
+  projs.forEach(pn => {
+    const pt = towers.filter(t => t.p === pn), pa = acAgg([].concat(...pt.map(t => t.list)));
+    h += `<tr class="acp"><td style="${TH}">${esc(pn)}</td><td></td><td>${cr(pa.budget)}</td><td>${cr(pa.earned)}</td><td>${pa.costN ? cr(pa.cost) : '<span class="mut">—</span>'}</td><td class="${pa.gap === null ? 'mut' : pa.gap > 0 ? 'bad' : 'good'}">${pa.gap === null ? '—' : cr(Math.abs(pa.gap))}</td><td></td><td>${pa.done} / ${pa.n}</td></tr>`;
+    pt.forEach(t => {
+      const a = acAgg(t.list), sg = acSigned(acMonth, t.p, t.b), pm = acPmCost(acMonth, t.p, t.b);
+      h += `<tr class="acr${t.k === acTow ? ' sel' : ''}" data-actow="${esc(t.k)}"><td style="padding-left:26px">${esc(towLabel(t.b))}</td><td>${sg === null ? '<span class="mut">—</span>' : cr(sg)}</td><td>${cr(a.budget)}</td><td>${cr(a.earned)}</td><td>${a.costN ? cr(a.cost) : '<span class="mut">—</span>'}</td><td class="${a.gap === null ? 'mut' : a.gap > 0 ? 'bad' : 'good'}">${a.gap === null ? '—' : cr(Math.abs(a.gap))}</td><td>${pm === null ? '<span class="mut">—</span>' : cr(pm)}</td><td>${a.done} / ${a.n}</td></tr>`;
+    });
+  });
+  h += '</tbody></table></div>';
+  // activity lines of the chosen tower
+  const sel = towers.find(t => t.k === acTow), st = acAgg(sel.list);
+  h += `<div style="height:22px"></div><div class="stitle">${esc(sel.p)} · ${esc(towLabel(sel.b))} <span class="fnote">${sel.list.length} activities · ${esc(mlabel(acMonth))}</span></div><div class="box scroll"><table><thead><tr><th>Activity</th><th>Planned</th><th>Budget</th><th style="text-align:center">Progress this week</th><th>Cost spent</th><th style="text-align:left">Reading</th></tr></thead><tbody>`;
+  let lastG = null;
+  sel.list.forEach(a => {
+    if (a.grp !== lastG) { lastG = a.grp; if (a.grp) h += `<tr class="acg"><td colspan="6">${esc(a.grp)}${adm ? `<a href="#" data-acgrp="${esc(a.grp)}">Mark group done</a>` : ''}</td></tr>`; }
+    const s = acSt(a), c = acCs(a), edited = !!acEdits[a.id];
+    const ctl = adm ? `<div class="acst"><button class="n${s === '' ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="none">Not started</button><button class="s${s === 'started' ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="started">Started</button><button class="d${s === 'done' ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="done">Done</button></div>` : `<span class="chip ${s === 'done' ? 'ok' : s === 'started' ? 'warn' : 'neu'}">${s === 'done' ? 'Done' : s === 'started' ? 'Started' : 'Not started'}</span>`;
+    const cc = canC ? `<input class="acc${edited && acEdits[a.id].cost !== undefined ? ' dirty' : ''}" data-aid="${esc(a.id)}" inputmode="decimal" placeholder="₹" value="${c === null || c === undefined ? '' : esc(Number(c).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}))}">` : (c === null || c === undefined ? '<span class="mut">—</span>' : inr(c));
+    h += `<tr><td style="white-space:normal;min-width:220px">${esc(a.activity)}${a.sub ? ` <span class="mut">· ${esc(a.sub)}</span>` : ''}</td><td>${esc(a.planned || '—')}</td><td>${inr(a.budget)}</td><td style="text-align:center">${ctl}</td><td>${cc}</td><td style="text-align:left;white-space:normal">${acRead(a)}</td></tr>`;
+  });
+  h += `</tbody><tfoot><tr><td>Tower total</td><td></td><td>${inr(st.budget)}</td><td style="text-align:center">Work done ${inr(st.earned)}</td><td>${st.costN ? inr(st.cost) : '—'}</td><td></td></tr></tfoot></table></div>`;
+  // weekly history
+  const wk = acWeekly(all);
+  h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>Started</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
+  const n = Object.keys(acEdits).length;
+  h += `<div class="savebar${n ? ' show' : ''}" id="acBar"><span id="acTxt">${n} activit${n === 1 ? 'y' : 'ies'} changed, not saved yet</span><span>${adm ? `<label class="fnote" style="margin-right:10px">Progress marked as on <input type="date" id="acOn" max="${todayStr()}" value="${acOn || todayStr()}"></label>` : ''}<button class="btn ghost" id="acDisc">Discard</button> <button class="btn pri" id="acSave">Save</button></span></div>`;
+  return h;
+}
+async function acSave() {
+  const entries = Object.keys(acEdits).map(id => { const e = acEdits[id], o = {id}; if (e.status !== undefined) o.status = e.status; if (e.cost !== undefined) o.cost = e.cost === null ? '' : e.cost; return o; });
+  if (!entries.length || busy) return; busy = true;
+  try {
+    const d = await api('activitySave', {userId:user.id, pin, entries, asOn:($('acOn') || {}).value || todayStr()});
+    acEdits = {}; build(d); render(); toast('Saved ' + d.changed + ' change' + (d.changed === 1 ? '' : 's'));
+  } catch (err) { toast('Not saved: ' + err.message); }
+  busy = false;
+}
+const keepScroll = fn => { const y = window.scrollY; fn(); window.scrollTo(0, y); };
+$('app').addEventListener('click', e => {
+  if (curQ !== 'ACT') return;
+  const st = e.target.closest('[data-acs]');
+  if (st) { acSet(st.dataset.aid, {status:st.dataset.acs === 'none' ? '' : st.dataset.acs}); keepScroll(render); return; }
+  const gp = e.target.closest('[data-acgrp]');
+  if (gp) { e.preventDefault(); const sel = acTowers(acMonth).find(t => t.k === acTow); if (sel) sel.list.filter(a => a.grp === gp.dataset.acgrp).forEach(a => acSet(a.id, {status:'done'})); keepScroll(render); return; }
+  const tw = e.target.closest('[data-actow]'); if (tw) { acTow = tw.dataset.actow; render(); return; }
+  if (e.target.id === 'acSave') acSave();
+  else if (e.target.id === 'acDisc') { acEdits = {}; keepScroll(render); }
+  else if (e.target.id === 'acImpGo') acImport();
+  else if (e.target.id === 'acImpCancel') { acImp = null; render(); }
+});
+$('app').addEventListener('input', e => {
+  const i = e.target.closest ? e.target.closest('.acc') : null; if (!i) return;
+  const v = parseAmt(i.value); if (Number.isNaN(v)) { i.style.borderColor = 'var(--red)'; return; }
+  i.style.borderColor = ''; acSet(i.dataset.aid, {cost:v === '' ? null : v}); i.classList.add('dirty'); acBar();
+});
+$('app').addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'acMonth') { acMonth = t.value; acTow = null; render(); }
+  else if (t.id === 'acOn') acOn = t.value;
+  else if (t.id === 'acFile' && t.files && t.files[0]) acLoad(t.files[0]);
+  else if (t.classList && t.classList.contains('acmap')) { acImp.map[t.dataset.k] = t.value; }
+  else if (t.classList && t.classList.contains('acc')) keepScroll(render);
+});
+
+// ---- CEO panel: cost vs work done
+function chartWeekly(pts) {
+  const W = 520, H = 190, L = 40, R = 16, T = 14, B = 28, n = pts.length, step = n > 1 ? (W - L - R) / (n - 1) : 0, X = i => n > 1 ? L + i * step : (L + W - R) / 2, Y = v => T + (H - T - B) * (1 - v / 100);
+  let s = svgOpen(W, H, 'Work done as a percentage of the working target, week by week', 'w') + yAxis(W, H, L, R, T, B, 100, v => v.toFixed(0) + '%');
+  pts.forEach((p, i) => { s += `<text x="${X(i)}" y="${H - 9}" text-anchor="middle" font-size="10" fill="#66728c">${esc(dshort(p.d))}</text>`; });
+  const ap = pts.map((p, i) => [X(i), Y(p.pct)]);
+  if (ap.length > 1) s += `<polyline fill="none" stroke="${C_ACH}" stroke-width="2.5" stroke-linejoin="round" points="${ap.map(q => q.join(',')).join(' ')}"/>`;
+  ap.forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${C_ACH}" stroke="#fff" stroke-width="2"/>`; });
+  pts.forEach((p, i) => { s += `<rect x="${X(i) - Math.max(step, 24) / 2}" y="${T}" width="${Math.max(step, 24)}" height="${H - T - B}" fill="transparent" data-tip="${esc('Week ending ' + dlabel(p.d) + '\n' + p.pct.toFixed(0) + '% of working target done\n' + p.done + ' activities done, ' + p.st + ' started')}"/>`; });
+  return s + '</svg>';
+}
+function cdWork() {
+  const sc = cdScope();
+  let h = `<div style="height:22px"></div><div class="stitle">Cost vs work done <span class="fnote">Activity level · work done = budget of activities marked done (Started counts half)</span></div><div class="box pad">`;
+  if (!ACTS.length) return h + '<div class="mut" style="font-size:13px">No activity list yet. Once Admin imports it and marks progress weekly, this shows where cost is running ahead of work.</div></div>';
+  const list = ACTS.filter(a => (sc.pf === 'ALL' || a.project === sc.pf) && (!sc.tw || a.building === sc.tw) && (!cd.sel || cd.sel.indexOf(a.month) >= 0));
+  if (!list.length) return h + `<div class="mut" style="font-size:13px">No activities for this selection. Activity lists exist for ${esc(acMonths().map(mlabel).join(', '))}.</div></div>`;
+  const t = acAgg(list), pd = t.budget ? t.earned / t.budget * 100 : 0;
+  h += `<div class="cdtxt" style="margin:0 0 12px">Of a working target of <b>${cr1(t.budget)}</b>, work worth <b>${cr1(t.earned)}</b> (<b>${pd.toFixed(0)}%</b>) is done${t.costN ? ` and <b>${cr1(t.cost)}</b> has been spent. ` + (t.gap > 0 ? `Net, spending is ahead of the work done by <b style="color:var(--red)">${cr1(t.gap)}</b>.` : 'Spending is within the value of work done.') + ` <span class="fnote">Cost entered for ${t.costN} of ${t.n} activities.</span>` : '. <span class="fnote">Cost per activity has not been entered yet, so waste cannot be read.</span>'}</div>`;
+  // grouping: department → projects, project → towers, tower → activity groups
+  const key = cd.level === 'DEPT' ? (a => a.project) : cd.level === 'PROJECT' ? (a => a.building) : (a => String(a.grp || a.activity).split(' › ')[0]);
+  const lab = cd.level === 'PROJECT' ? towLabel : (x => x), gs = [];
+  list.forEach(a => { const k = key(a); let g = gs.find(x => x.k === k); if (!g) { g = {k, list:[]}; gs.push(g); } g.list.push(a); });
+  const rows = gs.map(g => { const a = acAgg(g.list); return {k:g.k, a, done:a.budget ? a.earned / a.budget * 100 : 0, cost:a.budgetCosted ? a.cost / a.budgetCosted * 100 : null}; }).sort((x, y) => (y.a.gap || 0) - (x.a.gap || 0) || x.done - y.done);
+  const mx = Math.max(100, ...rows.map(r => r.cost || 0));
+  let left = `<div class="fnote" style="margin-bottom:6px">Bar = work done as % of working target · ◆ = cost spent as % of the target of the activities costed</div>`;
+  rows.slice(0, 14).forEach(r => {
+    const flag = r.a.gap !== null && r.a.gap > 0;
+    left += `<div class="rk" data-tip="${esc(lab(r.k) + '\nWork done ' + cr1(r.a.earned) + ' of ' + cr1(r.a.budget) + '\nCost ' + (r.a.costN ? cr1(r.a.cost) : 'not entered') + (r.a.gap !== null ? '\n' + (flag ? 'Cost ahead of work ' : 'Within work done by ') + cr1(Math.abs(r.a.gap)) : ''))}"><span class="rkn">${esc(lab(r.k))}</span><div class="rkt"><i style="width:${Math.min(100, r.done / mx * 100)}%;background:${C_ACH}"></i><s style="left:${100 / mx * 100}%"></s>${r.cost !== null ? `<b style="left:${Math.min(100, r.cost / mx * 100)}%;border-color:${flag ? 'var(--red)' : 'var(--grn)'}"></b>` : ''}</div><span class="rkv" style="width:175px;color:${flag ? 'var(--red)' : 'var(--txt)'}">${r.done.toFixed(0)}% done${r.a.gap !== null ? (flag ? ' · ' + cr1(r.a.gap) + ' ahead' : '') : ''}</span></div>`;
+  });
+  if (rows.length > 14) left += `<div class="fnote">… and ${rows.length - 14} more. Pick a project above to narrow down.</div>`;
+  const wk = acWeekly(list), anyMark = wk.some(w => w.done || w.st);
+  const right = `<div class="fnote" style="margin-bottom:6px">Work done each week, as % of working target</div>` + (anyMark ? chartWeekly(wk) : '<div class="mut" style="font-size:13px">The weekly line appears after Admin makes the first weekly marks.</div>');
+  h += `<div class="tc" style="grid-template-columns:1.1fr 1fr;margin-bottom:12px"><div>${left}</div><div>${right}</div></div>`;
+  // activities where cost runs ahead of work
+  const lines = list.map(a => { const c = a.cost; if (c === null) return null; const e = a.budget * acCredit(a.status); return {a, gap:c - e, e, c}; }).filter(x => x && x.gap > 1).sort((x, y) => y.gap - x.gap).slice(0, 6);
+  if (lines.length) h += `<div class="fnote" style="margin:6px 0 4px">Activities where cost is ahead of work, largest first</div><table><thead><tr><th>Activity</th><th style="text-align:left">Tower</th><th>Cost spent</th><th>Work done</th><th>Ahead by</th></tr></thead><tbody>${lines.map(x => `<tr><td style="white-space:normal">${esc(x.a.activity)}${x.a.sub ? ' · ' + esc(x.a.sub) : ''}</td><td style="text-align:left">${esc(x.a.project)} · ${esc(towLabel(x.a.building))}</td><td>${cr1(x.c)}</td><td>${cr1(x.e)}</td><td class="bad">${cr1(x.gap)}</td></tr>`).join('')}</tbody></table>`;
+  return h + '</div>';
+}
+
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
 function stamp() { const n = new Date(); $('refAt').textContent = 'Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
@@ -1315,7 +1575,7 @@ async function load() {
 }
 function signOut(keepMsg) {
   try { sessionStorage.removeItem('et_u'); } catch (e) {}
-  user = null; pin = ''; DATA = null; edits = {}; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
+  user = null; pin = ''; DATA = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = 'none';
   $('app').innerHTML = '<div class="msg">Sign in to view the signed-off targets.</div>';
   $('savebar').classList.remove('show'); $('login').classList.add('show');
