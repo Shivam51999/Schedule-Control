@@ -89,7 +89,7 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .xl td.xa{text-align:center;vertical-align:middle;background:#fff;min-width:200px;white-space:normal}.xl td.xn{text-align:center;vertical-align:middle;font-variant-numeric:tabular-nums}
 .xl td.xs{text-align:left}.xl td.xp{text-align:center}.xl td.xw{text-align:right;font-variant-numeric:tabular-nums}.xl tfoot td{background:#f2f5fb;font-weight:700}
 .xl .acst button{padding:3px 7px}
-.acpc{width:58px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 6px;margin-left:6px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}.acpc.dirty{border-color:var(--acc);background:#fff8ec}.acpc:focus{outline:none;border-color:var(--acc)}
+.acpc{width:58px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 6px;margin-left:6px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}.acpc.dirty{border-color:var(--acc);background:#fff8ec}.acpc:focus{outline:none;border-color:var(--acc)}.acno{width:62px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 6px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}.acno.dirty{border-color:var(--acc);background:#fff8ec}.acno:focus{outline:none;border-color:var(--acc)}
 .acr{cursor:pointer}.acr:hover{background:rgba(201,122,10,.05)}.acr.sel{background:rgba(201,122,10,.10)}
 .acp td{background:#f7f9fc;font-weight:700}
 .cdbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
@@ -1478,35 +1478,44 @@ function renderActivities() {
   h += '</tbody></table></div>';
   // activity lines of the chosen tower, laid out like the Plan vs Achievement sheet
   const sel = towers.find(t => t.k === acTow), st = acAgg(sel.list);
-  const shareOf = a => { const m = /^(\d+(?:\.\d+)?)\s*%$/.exec(String(a.planned || '').trim()); return m ? +m[1] / 100 : null; };
-  h += `<div style="height:22px"></div><div class="stitle">${esc(sel.p)} · ${esc(towLabel(sel.b))} <span class="fnote">${sel.list.length} activities · ${esc(mlabel(acMonth))}</span></div><div class="box scroll"><table class="xl"><thead><tr><th class="xy" rowspan="2">Activity</th><th class="xb" colspan="3">Planning</th><th class="xb" colspan="3">Achievement</th></tr><tr><th class="xy">Budget</th><th class="xy">Sub Activity</th><th class="xy">% of Work</th><th class="xy">% of Work Completion</th><th class="xy">Work Completion</th><th class="xy">Total Work</th></tr></thead><tbody>`;
-  const ctl = a => {
-    const p = acPct(a), edited = !!(acEdits[a.id] && acEdits[a.id].status !== undefined);
-    return adm ? `<input class="acpc${edited ? ' dirty' : ''}" type="number" min="0" max="100" step="5" data-aid="${esc(a.id)}" value="${p}" aria-label="Percent completed"> % <div class="acst" style="margin-left:6px"><button class="n${p === 0 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="none" title="Not started">0</button><button class="s${p === 50 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="started" title="Started (50%)">50</button><button class="d${p === 100 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="done" title="Done">100</button></div>` : (p + '%');
+  const nosOf = a => { const m = /(\d+(?:\.\d+)?)\s*nos/i.exec(String(a.planned || '')); return m ? +m[1] : null; };
+  const shareOf = a => { if (nosOf(a) !== null) return null; const m = /^(\d+(?:\.\d+)?)\s*%/.exec(String(a.planned || '').trim()); return m ? +m[1] / 100 : null; };
+  const plTxt = a => String(a.planned || '').replace(/\s*·?\s*\d+(?:\.\d+)?\s*nos/i, '').trim() || '-';
+  const f2 = v => String(+(+v).toFixed(2));
+  h += `<div style="height:22px"></div><div class="stitle">${esc(sel.p)} · ${esc(towLabel(sel.b))} <span class="fnote">${sel.list.length} activities · ${esc(mlabel(acMonth))} · flats-based lines are entered as flats completed</span></div><div class="box scroll"><table class="xl"><thead><tr><th class="xy" rowspan="2">Activity</th><th class="xb" colspan="4">Planning</th><th class="xb" colspan="4">Achievement</th></tr><tr><th class="xy">Budget</th><th class="xy">Sub Activity</th><th class="xy">% of Work</th><th class="xy">Nos.</th><th class="xy">% of Work Completion</th><th class="xy">Completion (Nos.)</th><th class="xy">Work Completion</th><th class="xy">Total Work</th></tr></thead><tbody>`;
+  const cells = a => {      // % of Work Completion | Completion (Nos.) for one line
+    const c = acCredit(acSt(a)), n = nosOf(a), edited = !!(acEdits[a.id] && acEdits[a.id].status !== undefined);
+    if (n !== null) {
+      const done = f2(c * n);
+      const inp = adm ? `<input class="acno${edited ? ' dirty' : ''}" type="number" min="0" max="${n}" step="any" data-aid="${esc(a.id)}" data-nos="${n}" value="${done}" aria-label="Flats completed out of ${n}"><div class="acst" style="margin-left:6px"><button class="n${c === 0 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="none" title="None">0</button><button class="d${c >= 1 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="done" title="All ${n}">All</button></div>` : done;
+      return `<td class="xp">${c > 0 ? f2(c * 100) + '%' : '-'}</td><td class="xp" style="white-space:nowrap">${inp}</td>`;
+    }
+    const p = f2(c * 100);
+    const inp = adm ? `<input class="acpc${edited ? ' dirty' : ''}" type="number" min="0" max="100" step="5" data-aid="${esc(a.id)}" value="${p}" aria-label="Percent completed"> % <div class="acst" style="margin-left:6px"><button class="n${c === 0 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="none" title="Not started">0</button><button class="s${p === '50' ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="started" title="Started (50%)">50</button><button class="d${c >= 1 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="done" title="Done">100</button></div>` : p + '%';
+    return `<td class="xp" style="white-space:nowrap">${inp}</td><td class="xp">-</td>`;
   };
   const rowsOf = (blk, split) => {
-    const tot = blk.reduce((x, a) => x + a.budget, 0), earn = blk.reduce((x, a) => x + a.budget * acPct(a) / 100, 0), shs = blk.reduce((x, a) => x + (shareOf(a) || 0), 0), parent = split ? tot / (shs || 1) : null;
+    const tot = blk.reduce((x, a) => x + a.budget, 0), earn = blk.reduce((x, a) => x + a.budget * acCredit(acSt(a)), 0), shs = blk.reduce((x, a) => x + (shareOf(a) || 0), 0), parent = split ? tot / (shs || 1) : null;
     return blk.map((a, i) => {
-      const p = acPct(a);
+      const w = a.budget * acCredit(acSt(a)), n = nosOf(a);
       let r = '<tr>';
-      if (i === 0) r += `<td class="xa" rowspan="${blk.length}">${esc(a.activity)}</td>` + (split ? `<td class="xn" rowspan="${blk.length}">${inr(parent)}</td>` : '');
-      if (!split) r = `<tr><td class="xa">${esc(a.activity)}</td><td class="xn">${inr(a.budget)}</td>`;
-      r += `<td class="xs">${esc(a.sub || '')}</td><td class="xp">${esc(a.planned || '-')}</td><td class="xp" style="white-space:nowrap">${ctl(a)}</td><td class="xw">${inr(a.budget * p / 100)}</td>`;
-      if (split && i === 0) r += `<td class="xn" rowspan="${blk.length}">${inr(earn)}</td>`;
-      if (!split) r += `<td class="xw">${inr(a.budget * p / 100)}</td>`;
+      if (split) { if (i === 0) r += `<td class="xa" rowspan="${blk.length}">${esc(a.activity)}</td><td class="xn" rowspan="${blk.length}">${inr(parent)}</td>`; }
+      else r += `<td class="xa">${esc(a.activity)}</td><td class="xn">${inr(a.budget)}</td>`;
+      r += `<td class="xs">${esc(a.sub || '')}</td><td class="xp">${esc(plTxt(a))}</td><td class="xp">${n !== null ? f2(n) : '-'}</td>` + cells(a) + `<td class="xw">${inr(w)}</td>`;
+      if (split) { if (i === 0) r += `<td class="xn" rowspan="${blk.length}">${inr(earn)}</td>`; } else r += `<td class="xw">${inr(w)}</td>`;
       return r + '</tr>';
     }).join('');
   };
   let lastG = null, i0 = 0; const L = sel.list;
   while (i0 < L.length) {
     const a0 = L[i0];
-    if (a0.grp !== lastG) { lastG = a0.grp; if (a0.grp) h += `<tr class="xg"><td colspan="7">${esc(a0.grp)}${adm ? `<a href="#" data-acgrp="${esc(a0.grp)}">Mark group done</a>` : ''}</td></tr>`; }
+    if (a0.grp !== lastG) { lastG = a0.grp; if (a0.grp) h += `<tr class="xg"><td colspan="9">${esc(a0.grp)}${adm ? `<a href="#" data-acgrp="${esc(a0.grp)}">Mark group done</a>` : ''}</td></tr>`; }
     let j = i0 + 1; while (j < L.length && L[j].grp === a0.grp && L[j].activity === a0.activity) j++;
     const blk = L.slice(i0, j), shs = blk.map(shareOf), split = blk.length >= 2 && shs.every(x => x !== null && x < 1) && shs.reduce((x, y) => x + y, 0) <= 1.0001;
     if (split) h += rowsOf(blk, true); else blk.forEach(a => { h += rowsOf([a], false); });
     i0 = j;
   }
-  h += `</tbody><tfoot><tr><td>Tower total</td><td class="xn">${inr(st.budget)}</td><td></td><td></td><td class="xp">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td class="xw">${inr(st.earned)}</td><td class="xw">${inr(st.earned)}</td></tr></tfoot></table></div>`;
+  h += `</tbody><tfoot><tr><td>Tower total</td><td class="xn">${inr(st.budget)}</td><td></td><td></td><td></td><td class="xp">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td></td><td class="xw">${inr(st.earned)}</td><td class="xw">${inr(st.earned)}</td></tr></tfoot></table></div>`;
   // weekly history
   const wk = acWeekly(all);
   h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>In progress</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
@@ -1537,6 +1546,12 @@ $('app').addEventListener('click', e => {
   else if (e.target.id === 'acImpCancel') { acImp = null; render(); }
 });
 $('app').addEventListener('input', e => {
+  const q = e.target.closest ? e.target.closest('.acno') : null;
+  if (q) {
+    const n = +q.dataset.nos, v = parseFloat(q.value);
+    if (!isFinite(v) || v < 0 || v > n + 1e-9) { q.style.borderColor = 'var(--red)'; return; }
+    q.style.borderColor = ''; acSet(q.dataset.aid, {status:String(Math.round(v / n * 1e6) / 1e4)}); q.classList.add('dirty'); acBar(); return;
+  }
   const i = e.target.closest ? e.target.closest('.acpc') : null; if (!i) return;
   const v = parseFloat(i.value); if (!isFinite(v) || v < 0 || v > 100) { i.style.borderColor = 'var(--red)'; return; }
   i.style.borderColor = ''; acSet(i.dataset.aid, {status:String(Math.round(v))}); i.classList.add('dirty'); acBar();
@@ -1547,7 +1562,7 @@ $('app').addEventListener('change', e => {
   else if (t.id === 'acOn') acOn = t.value;
   else if (t.id === 'acFile' && t.files && t.files[0]) acLoad(t.files[0]);
   else if (t.classList && t.classList.contains('acmap')) { acImp.map[t.dataset.k] = t.value; }
-  else if (t.classList && t.classList.contains('acpc')) keepScroll(render);
+  else if (t.classList && (t.classList.contains('acpc') || t.classList.contains('acno'))) keepScroll(render);
 });
 
 // ---- CEO panel: cost vs work done
