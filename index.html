@@ -83,6 +83,12 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .acst button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:11px;cursor:pointer;color:var(--mut);white-space:nowrap}.acst button+button{border-left:1px solid var(--bd)}
 .acst button.on.n{background:#e7ebf3;color:var(--txt)}.acst button.on.s{background:var(--acc);color:#fff}.acst button.on.d{background:var(--grn);color:#fff}
 .acg td{background:#f0f3f9!important;font-weight:600;color:var(--acc2);font-size:12px}.acg a{color:var(--acc);font-weight:600;margin-left:12px;font-size:11px}
+.xl{border-collapse:collapse;width:100%;font-size:12.5px}.xl th,.xl td{border:1px solid #cdd5e3;padding:5px 8px}
+.xl thead th{text-align:center;font-weight:700;color:#1c2433;letter-spacing:0;text-transform:none;font-size:12.5px}.xl .xy{background:#fff200}.xl .xb{background:#8fb4e3}
+.xl .xg td{background:#fcd5b4;font-weight:700;color:#1c2433}.xl .xg a{margin-left:12px;font-weight:600;font-size:11px;color:var(--acc2)}
+.xl td.xa{text-align:center;vertical-align:middle;background:#fff;min-width:200px;white-space:normal}.xl td.xn{text-align:center;vertical-align:middle;font-variant-numeric:tabular-nums}
+.xl td.xs{text-align:left}.xl td.xp{text-align:center}.xl td.xw{text-align:right;font-variant-numeric:tabular-nums}.xl tfoot td{background:#f2f5fb;font-weight:700}
+.xl .acst button{padding:3px 7px}
 .acpc{width:58px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 6px;margin-left:6px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}.acpc.dirty{border-color:var(--acc);background:#fff8ec}.acpc:focus{outline:none;border-color:var(--acc)}
 .acr{cursor:pointer}.acr:hover{background:rgba(201,122,10,.05)}.acr.sel{background:rgba(201,122,10,.10)}
 .acp td{background:#f7f9fc;font-weight:700}
@@ -1470,17 +1476,37 @@ function renderActivities() {
     });
   });
   h += '</tbody></table></div>';
-  // activity lines of the chosen tower
+  // activity lines of the chosen tower, laid out like the Plan vs Achievement sheet
   const sel = towers.find(t => t.k === acTow), st = acAgg(sel.list);
-  h += `<div style="height:22px"></div><div class="stitle">${esc(sel.p)} · ${esc(towLabel(sel.b))} <span class="fnote">${sel.list.length} activities · ${esc(mlabel(acMonth))}</span></div><div class="box scroll"><table><thead><tr><th>Activity</th><th>Planned</th><th>Budget</th><th style="text-align:center">Progress this week</th><th>Cost consumed (auto)</th></tr></thead><tbody>`;
-  let lastG = null;
-  sel.list.forEach(a => {
-    if (a.grp !== lastG) { lastG = a.grp; if (a.grp) h += `<tr class="acg"><td colspan="5">${esc(a.grp)}${adm ? `<a href="#" data-acgrp="${esc(a.grp)}">Mark group done</a>` : ''}</td></tr>`; }
+  const shareOf = a => { const m = /^(\d+(?:\.\d+)?)\s*%$/.exec(String(a.planned || '').trim()); return m ? +m[1] / 100 : null; };
+  h += `<div style="height:22px"></div><div class="stitle">${esc(sel.p)} · ${esc(towLabel(sel.b))} <span class="fnote">${sel.list.length} activities · ${esc(mlabel(acMonth))}</span></div><div class="box scroll"><table class="xl"><thead><tr><th class="xy" rowspan="2">Activity</th><th class="xb" colspan="3">Planning</th><th class="xb" colspan="3">Achievement</th></tr><tr><th class="xy">Budget</th><th class="xy">Sub Activity</th><th class="xy">% of Work</th><th class="xy">% of Work Completion</th><th class="xy">Work Completion</th><th class="xy">Total Work</th></tr></thead><tbody>`;
+  const ctl = a => {
     const p = acPct(a), edited = !!(acEdits[a.id] && acEdits[a.id].status !== undefined);
-    const ctl = adm ? `<div class="acst"><button class="n${p === 0 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="none">Not started</button><button class="s${p > 0 && p < 100 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="started">Started</button><button class="d${p === 100 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="done">Done</button></div> <input class="acpc${edited ? ' dirty' : ''}" type="number" min="0" max="100" step="5" data-aid="${esc(a.id)}" value="${p}" aria-label="Percent completed"> %` : `<span class="chip ${p === 100 ? 'ok' : p > 0 ? 'warn' : 'neu'}">${p === 100 ? 'Done' : p > 0 ? p + '% done' : 'Not started'}</span>`;
-    h += `<tr><td style="white-space:normal;min-width:220px">${esc(a.activity)}${a.sub ? ` <span class="mut">· ${esc(a.sub)}</span>` : ''}</td><td>${esc(a.planned || '—')}</td><td>${inr(a.budget)}</td><td style="text-align:center;white-space:nowrap">${ctl}</td><td>${inr(a.budget * p / 100)}</td></tr>`;
-  });
-  h += `</tbody><tfoot><tr><td>Tower total</td><td></td><td>${inr(st.budget)}</td><td style="text-align:center">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td>${inr(st.earned)}</td></tr></tfoot></table></div>`;
+    return adm ? `<input class="acpc${edited ? ' dirty' : ''}" type="number" min="0" max="100" step="5" data-aid="${esc(a.id)}" value="${p}" aria-label="Percent completed"> % <div class="acst" style="margin-left:6px"><button class="n${p === 0 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="none" title="Not started">0</button><button class="s${p === 50 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="started" title="Started (50%)">50</button><button class="d${p === 100 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="done" title="Done">100</button></div>` : (p + '%');
+  };
+  const rowsOf = (blk, split) => {
+    const tot = blk.reduce((x, a) => x + a.budget, 0), earn = blk.reduce((x, a) => x + a.budget * acPct(a) / 100, 0), shs = blk.reduce((x, a) => x + (shareOf(a) || 0), 0), parent = split ? tot / (shs || 1) : null;
+    return blk.map((a, i) => {
+      const p = acPct(a);
+      let r = '<tr>';
+      if (i === 0) r += `<td class="xa" rowspan="${blk.length}">${esc(a.activity)}</td>` + (split ? `<td class="xn" rowspan="${blk.length}">${inr(parent)}</td>` : '');
+      if (!split) r = `<tr><td class="xa">${esc(a.activity)}</td><td class="xn">${inr(a.budget)}</td>`;
+      r += `<td class="xs">${esc(a.sub || '')}</td><td class="xp">${esc(a.planned || '-')}</td><td class="xp" style="white-space:nowrap">${ctl(a)}</td><td class="xw">${inr(a.budget * p / 100)}</td>`;
+      if (split && i === 0) r += `<td class="xn" rowspan="${blk.length}">${inr(earn)}</td>`;
+      if (!split) r += `<td class="xw">${inr(a.budget * p / 100)}</td>`;
+      return r + '</tr>';
+    }).join('');
+  };
+  let lastG = null, i0 = 0; const L = sel.list;
+  while (i0 < L.length) {
+    const a0 = L[i0];
+    if (a0.grp !== lastG) { lastG = a0.grp; if (a0.grp) h += `<tr class="xg"><td colspan="7">${esc(a0.grp)}${adm ? `<a href="#" data-acgrp="${esc(a0.grp)}">Mark group done</a>` : ''}</td></tr>`; }
+    let j = i0 + 1; while (j < L.length && L[j].grp === a0.grp && L[j].activity === a0.activity) j++;
+    const blk = L.slice(i0, j), shs = blk.map(shareOf), split = blk.length >= 2 && shs.every(x => x !== null && x < 1) && shs.reduce((x, y) => x + y, 0) <= 1.0001;
+    if (split) h += rowsOf(blk, true); else blk.forEach(a => { h += rowsOf([a], false); });
+    i0 = j;
+  }
+  h += `</tbody><tfoot><tr><td>Tower total</td><td class="xn">${inr(st.budget)}</td><td></td><td></td><td class="xp">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td class="xw">${inr(st.earned)}</td><td class="xw">${inr(st.earned)}</td></tr></tfoot></table></div>`;
   // weekly history
   const wk = acWeekly(all);
   h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>In progress</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
