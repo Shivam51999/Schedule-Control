@@ -83,7 +83,7 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .acst button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:11px;cursor:pointer;color:var(--mut);white-space:nowrap}.acst button+button{border-left:1px solid var(--bd)}
 .acst button.on.n{background:#e7ebf3;color:var(--txt)}.acst button.on.s{background:var(--acc);color:#fff}.acst button.on.d{background:var(--grn);color:#fff}
 .acg td{background:#f0f3f9!important;font-weight:600;color:var(--acc2);font-size:12px}.acg a{color:var(--acc);font-weight:600;margin-left:12px;font-size:11px}
-.acc{width:128px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 7px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}.acc.dirty{border-color:var(--acc);background:#fff8ec}.acc:focus{outline:none;border-color:var(--acc)}
+.acpc{width:58px;text-align:right;border:1px solid var(--bd);border-radius:6px;padding:5px 6px;margin-left:6px;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}.acpc.dirty{border-color:var(--acc);background:#fff8ec}.acpc:focus{outline:none;border-color:var(--acc)}
 .acr{cursor:pointer}.acr:hover{background:rgba(201,122,10,.05)}.acr.sel{background:rgba(201,122,10,.10)}
 .acp td{background:#f7f9fc;font-weight:700}
 .cdbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
@@ -236,7 +236,7 @@ async function api(action, payload) {
 // QMAP[q] = {meta, months[], projects:[{name, buildings:[{name, plan:{m:n}, ach:{m:n}}]}]}
 function build(d) {
   DATA = d; QMAP = {};
-  ACTS = (d.activities || []).map(r => ({id:r.id, month:r.month, project:r.project, building:r.building, grp:r.grp, activity:r.activity, sub:r.sub, planned:r.plannedTxt, budget:+r.budget || 0, seq:+r.seq || 0, status:r.status || '', statusOn:r.statusOn, statusBy:r.statusBy, cost:(r.cost === '' || r.cost == null) ? null : +r.cost})).sort((a, b) => a.seq - b.seq);
+  ACTS = (d.activities || []).map(r => ({id:r.id, month:r.month, project:r.project, building:r.building, grp:r.grp, activity:r.activity, sub:r.sub, planned:r.plannedTxt, budget:+r.budget || 0, seq:+r.seq || 0, status:(r.status === null || r.status === undefined) ? '' : String(r.status), statusOn:r.statusOn, statusBy:r.statusBy})).sort((a, b) => a.seq - b.seq);
   ACTLOG = d.actLog || [];
   d.quarters.forEach(q => { QMAP[q.quarter] = {meta:q, months:String(q.months).split(',').filter(Boolean), projects:[], pi:{}}; });
   const get = (q, p, b) => {
@@ -1320,27 +1320,22 @@ document.addEventListener('mousemove', e => { const tp = $('tip'); if (tp.style.
 
 // ─── ACTIVITIES (weekly progress · cost per activity · cost vs work done) ─────
 let ACTS = [], ACTLOG = [], acMonth = null, acTow = null, acEdits = {}, acImp = null, acOn = '';
-const acCredit = s => s === 'done' ? 1 : s === 'started' ? 0.5 : 0;
+const acCredit = s => { s = String(s == null ? '' : s).trim(); if (s === 'done') return 1; if (s === 'started') return 0.5; const n = parseFloat(s); return isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0; };
 const acSt = a => (acEdits[a.id] && acEdits[a.id].status !== undefined) ? acEdits[a.id].status : a.status;
-const acCs = a => (acEdits[a.id] && acEdits[a.id].cost !== undefined) ? acEdits[a.id].cost : a.cost;
+const acPct = a => Math.round(acCredit(acSt(a)) * 100);
 const acMonths = () => ACTS.map(a => a.month).filter((v, i, r) => r.indexOf(v) === i).sort();
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function acAgg(list) {
-  const t = {n:list.length, budget:0, earned:0, cost:0, costN:0, earnedCosted:0, budgetCosted:0, done:0, started:0};
-  list.forEach(a => {
-    const s = acSt(a), e = a.budget * acCredit(s), c = acCs(a);
-    t.budget += a.budget; t.earned += e;
-    if (s === 'done') t.done++; else if (s === 'started') t.started++;
-    if (c !== null && c !== undefined) { t.cost += c; t.costN++; t.earnedCosted += e; t.budgetCosted += a.budget; }
-  });
-  t.gap = t.costN ? t.cost - t.earnedCosted : null;     // cost ahead of work, read only where cost has been entered
-  return t;
+  const t = {n:list.length, budget:0, earned:0, done:0, started:0};
+  list.forEach(a => { const c = acCredit(acSt(a)); t.budget += a.budget; t.earned += a.budget * c; if (c >= 1) t.done++; else if (c > 0) t.started++; });
+  return t;       // earned = work done = the cost consumed by the work, worked out automatically
 }
-function acRead(a) {
-  const c = acCs(a); if (c === null || c === undefined) return '';
-  const s = acSt(a), e = a.budget * acCredit(s);
-  if (s === 'done') return c > a.budget * 1.02 + 1 ? `<span class="chip bad">Over budget by ${inr(c - a.budget)}</span>` : '<span class="chip ok">Within budget</span>';
-  return c > e + 1 ? `<span class="chip warn">Cost ahead of work ${inr(c - e)}</span>` : '';
+// actual cost the PM reported for the tower (existing monthly entry) compared with the work done on it
+function acActual(list) {
+  const g = {}; list.forEach(a => { const k = a.month + '|' + a.project + '|' + a.building; (g[k] = g[k] || []).push(a); });
+  const o = {n:0, pm:0, earned:0, budget:0, gap:0};
+  Object.keys(g).forEach(k => { const a0 = g[k][0], pm = acPmCost(a0.month, a0.project, a0.building); if (pm === null) return; const t = acAgg(g[k]); o.n++; o.pm += pm; o.earned += t.earned; o.budget += t.budget; });
+  o.gap = o.pm - o.earned; return o.n ? o : null;
 }
 function acTowers(month) {
   const o = [];
@@ -1367,7 +1362,7 @@ function acWeekEnds(months) {
 }
 function acWeekly(list) {
   const L = acLogIdx(), ends = acWeekEnds(list.map(a => a.month).filter((v, i, r) => r.indexOf(v) === i)), tb = list.reduce((s, a) => s + a.budget, 0);
-  return ends.map(d => { let done = 0, st = 0, earned = 0; list.forEach(a => { const s = statusAsOf(L, a.id, d); if (s === 'done') done++; else if (s === 'started') st++; earned += a.budget * acCredit(s); }); return {d, done, st, earned, pct:tb ? earned / tb * 100 : 0}; });
+  return ends.map(d => { let done = 0, st = 0, earned = 0; list.forEach(a => { const c = acCredit(statusAsOf(L, a.id, d)); if (c >= 1) done++; else if (c > 0) st++; earned += a.budget * c; }); return {d, done, st, earned, pct:tb ? earned / tb * 100 : 0}; });
 }
 const dshort = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? (+m[3]) + ' ' + MON[+m[2] - 1] : s; };
 
@@ -1393,11 +1388,12 @@ function acLoad(file) {
       const T = csvParse(String(rd.result)), H = T[0].map(x => x.trim().toLowerCase()), ix = n => H.indexOf(n);
       const miss = ['month', 'project', 'building', 'activity', 'budget'].filter(n => ix(n) < 0);
       if (miss.length) throw new Error('The file is missing column(s): ' + miss.join(', '));
-      const gi = ix('group'), si = ix('sub-activity'), pi = ix('planned %');
+      const gi = ix('group'), si = ix('sub-activity'), pi = ix('planned %'), ci = ix('completed %');
       const rows = T.slice(1).map((r, i) => {
         const b = parseAmt(r[ix('budget')] || ''); if (b === '' || Number.isNaN(b)) throw new Error('Line ' + (i + 2) + ': budget is not a number');
         const m = String(r[ix('month')] || '').trim(); if (!/^\d{4}-\d{2}$/.test(m)) throw new Error('Line ' + (i + 2) + ': month must look like 2026-12');
-        return {month:m, project:String(r[ix('project')] || '').trim(), building:String(r[ix('building')] || '').trim(), group:gi >= 0 ? String(r[gi] || '').trim() : '', activity:String(r[ix('activity')] || '').trim(), sub:si >= 0 ? String(r[si] || '').trim() : '', plannedTxt:pi >= 0 ? String(r[pi] || '').trim() : '', budget:b};
+        let pct; if (ci >= 0 && String(r[ci] || '').trim() !== '') { pct = parseFloat(String(r[ci]).replace('%', '')); if (!isFinite(pct) || pct < 0 || pct > 100) throw new Error('Line ' + (i + 2) + ': completed % must be 0 to 100'); }
+        return {pct, month:m, project:String(r[ix('project')] || '').trim(), building:String(r[ix('building')] || '').trim(), group:gi >= 0 ? String(r[gi] || '').trim() : '', activity:String(r[ix('activity')] || '').trim(), sub:si >= 0 ? String(r[si] || '').trim() : '', plannedTxt:pi >= 0 ? String(r[pi] || '').trim() : '', budget:b};
       });
       if (!rows.length) throw new Error('The file has no activity lines');
       if (rows.length > 3000) throw new Error('The file has more than 3000 lines. Split it by month.');
@@ -1409,17 +1405,17 @@ function acLoad(file) {
 }
 function acImportBox() {
   const K = acKnown();
-  let h = `<details class="rvp" ${(!ACTS.length || acImp) ? 'open' : ''}><summary><span class="rvn">Import activity list</span><span class="fnote">CSV made from your Plan vs Achievement workbook · repeat for each month</span></summary><div class="rvb"><div class="frm" style="margin-top:10px"><div><label>CSV file</label><input type="file" id="acFile" accept=".csv,text/csv"></div></div>`;
+  let h = `<details class="rvp" ${(!ACTS.length || acImp) ? 'open' : ''}><summary><span class="rvn">Import activity list</span><span class="fnote">CSV made from your Plan vs Achievement workbook · repeat for each month · a Completed % column sets progress</span></summary><div class="rvb"><div class="frm" style="margin-top:10px"><div><label>CSV file</label><input type="file" id="acFile" accept=".csv,text/csv"></div></div>`;
   if (acImp && acImp.err) h += `<div class="qnote" style="border-color:var(--red);margin-top:10px"><b style="color:var(--red)">${esc(acImp.name)}:</b> ${esc(acImp.err)}</div>`;
   else if (acImp) {
     const pairs = []; acImp.rows.forEach(r => { const k = r.project + '|' + r.building; if (pairs.indexOf(k) < 0) pairs.push(k); });
-    const unk = pairs.filter(k => !K[k]), tot = acImp.rows.reduce((s, r) => s + r.budget, 0), ms = acImp.rows.map(r => r.month).filter((v, i, a) => a.indexOf(v) === i);
-    h += `<div class="qnote" style="margin-top:10px"><b>${esc(acImp.name)}</b> · ${acImp.rows.length} activity lines · ${pairs.length} towers · ${esc(ms.map(mlabel).join(', '))} · working target <b>${cr(tot)}</b>${unk.length ? '' : '<br>Every tower matches the plan.'}</div>`;
+    const unk = pairs.filter(k => !K[k]), tot = acImp.rows.reduce((s, r) => s + r.budget, 0), withP = acImp.rows.some(r => r.pct !== undefined), doneV = acImp.rows.reduce((s, r) => s + r.budget * (r.pct || 0) / 100, 0), ms = acImp.rows.map(r => r.month).filter((v, i, a) => a.indexOf(v) === i);
+    h += `<div class="qnote" style="margin-top:10px"><b>${esc(acImp.name)}</b> · ${acImp.rows.length} activity lines · ${pairs.length} towers · ${esc(ms.map(mlabel).join(', '))} · working target <b>${cr(tot)}</b>${withP ? `<br>The file carries completed %: work done <b>${cr(doneV)}</b> (${(tot ? doneV / tot * 100 : 0).toFixed(1)}%). Progress will be set from it.` : ''}${unk.length ? '' : '<br>Every tower matches the plan.'}</div>`;
     if (unk.length) {
       const all = Object.keys(K).sort((a, b) => a.localeCompare(b));
       h += `<div class="fnote" style="margin:8px 0 4px">These towers are not in the plan under that name. Pick the plan tower each one belongs to (or skip it).</div><table class="sg"><thead><tr><th>In the file</th><th>Belongs to</th></tr></thead><tbody>${unk.map(k => { const pj = k.split('|')[0], opts = all.filter(x => x.split('|')[0] === pj).concat(all.filter(x => x.split('|')[0] !== pj)); return `<tr><td>${esc(k.replace('|', ' · '))}</td><td><select class="acmap fysel" data-k="${esc(k)}"><option value="">— choose —</option><option value="SKIP"${acImp.map[k] === 'SKIP' ? ' selected' : ''}>Skip these lines</option>${opts.map(x => `<option value="${esc(x)}"${acImp.map[k] === x ? ' selected' : ''}>${esc(x.replace('|', ' · '))}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table>`;
     }
-    h += `<div class="frm" style="margin-top:12px"><button class="btn pri" id="acImpGo">Import ${acImp.rows.length} lines</button><button class="btn ghost" id="acImpCancel">Cancel</button><span class="fnote">Importing again updates budgets and keeps the marks and costs already entered.</span></div>`;
+    h += `<div class="frm" style="margin-top:12px"><button class="btn pri" id="acImpGo">Import ${acImp.rows.length} lines</button><button class="btn ghost" id="acImpCancel">Cancel</button><span class="fnote">${withP ? 'Progress of the lines in this file is replaced by the Completed % column.' : 'Importing again updates budgets and keeps the progress already entered.'}</span></div>`;
   }
   return h + '</div></details>';
 }
@@ -1432,11 +1428,12 @@ async function acImport() {
   });
   if (unmapped.length) { toast('Choose a plan tower for: ' + unmapped.slice(0, 3).map(k => k.replace('|', ' · ')).join(', ') + (unmapped.length > 3 ? ' …' : '')); return; }
   if (!rows.length) { toast('Nothing to import'); return; }
+  if (rows.some(r => r.pct !== undefined)) { const ms = rows.map(r => r.month); if (ACTS.some(a => ms.indexOf(a.month) >= 0 && acCredit(a.status) > 0) && !confirm('This file carries Completed %. Progress already marked for these months will be replaced by the file. Continue?')) return; }
   if (busy) return; busy = true;
   try {
     const d = await api('activitiesImport', {userId:user.id, pin, rows});
     acImp = null; build(d); acMonth = acMonths().slice(-1)[0]; acTow = null; render();
-    toast('Imported: ' + d.imported.added + ' new, ' + d.imported.updated + ' updated' + (d.imported.removed ? ', ' + d.imported.removed + ' no longer in the file' : ''));
+    toast('Imported: ' + d.imported.added + ' new, ' + d.imported.updated + ' updated' + (d.imported.removed ? ', ' + d.imported.removed + ' no longer in the file' : '') + (d.imported.progress ? ', progress set on ' + d.imported.progress : ''));
   } catch (err) { toast('Not imported: ' + err.message); }
   busy = false;
 }
@@ -1445,55 +1442,54 @@ async function acImport() {
 function acSet(id, patch) {
   const a = ACTS.find(x => x.id === id); if (!a) return;
   const e = Object.assign({}, acEdits[id], patch);
-  if (e.status !== undefined && e.status === a.status) delete e.status;
-  if (e.cost !== undefined && e.cost === a.cost) delete e.cost;
+  if (e.status !== undefined && acCredit(e.status) === acCredit(a.status)) delete e.status;
   if (Object.keys(e).length) acEdits[id] = e; else delete acEdits[id];
 }
 function acBar() { const n = Object.keys(acEdits).length, b = $('acBar'); if (!b) return; b.classList.toggle('show', n > 0); $('acTxt').textContent = n + ' activit' + (n === 1 ? 'y' : 'ies') + ' changed, not saved yet'; }
 function renderActivities() {
-  const adm = isAdm(), canC = roleOk(), months = acMonths();
-  let h = `<div class="qnote"><b>Activities · weekly progress and cost</b><br>${adm ? 'Admin marks every activity <b>Not started</b>, <b>Started</b> (counts half) or <b>Done</b> each week and can type the cost spent. ' : canC ? 'Enter the cost spent on each activity. Admin marks the progress. ' : 'Read only. '}Work done = budget × (Done 100%, Started 50%). <b>Cost ahead of work</b> = cost spent − work done, read only where cost has been entered.</div>`;
+  const adm = isAdm(), months = acMonths();
+  let h = `<div class="qnote"><b>Activities · weekly progress</b><br>${adm ? 'Each week, type the <b>% completed</b> for every activity, or tap <b>Not started</b>, <b>Started</b> (50%) or <b>Done</b> (100%). ' : 'Read only. Admin updates the progress every week. '}<b>Cost consumed</b> is worked out automatically: <b>budget × % completed</b>. The CEO dashboard compares it with the actual cost the PM reports for the tower, to show wastage.</div>`;
   if (adm) h += acImportBox();
   if (!ACTS.length) return h + '<div class="msg">No activities yet.' + (adm ? ' Import your activity list above.' : ' Admin imports the activity list first.') + '</div>';
   if (!acMonth || months.indexOf(acMonth) < 0) { const ym = todayStr().slice(0, 7); acMonth = months.indexOf(ym) >= 0 ? ym : months[months.length - 1]; }
   const towers = acTowers(acMonth); if (!acTow || !towers.some(t => t.k === acTow)) acTow = towers[0].k;
-  const all = ACTS.filter(a => a.month === acMonth), T = acAgg(all);
+  const all = ACTS.filter(a => a.month === acMonth), T = acAgg(all), AC = acActual(all);
   h += `<div class="cdbar"><label class="fnote">Month <select id="acMonth" class="fysel">${months.map(m => `<option value="${m}"${m === acMonth ? ' selected' : ''}>${esc(mlabel(m))}</option>`).join('')}</select></label></div>`;
   const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
-  h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr1(T.budget), T.n + ' activities in ' + mlabel(acMonth))}${tile('Work done', cr1(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target · ' + T.done + ' done, ' + T.started + ' started', C_ACH)}${tile('Cost entered', T.costN ? cr1(T.cost) : '—', T.costN ? 'for ' + T.costN + ' of ' + T.n + ' activities' : 'not entered yet')}${tile('Cost ahead of work', T.gap === null ? '—' : cr1(Math.abs(T.gap)), T.gap === null ? 'needs cost per activity' : T.gap > 0 ? 'spent more than the work done' : 'spend is within work done', T.gap === null ? '' : T.gap > 0 ? 'var(--red)' : 'var(--grn)')}</div>`;
+  h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr2(T.budget), T.n + ' activities in ' + mlabel(acMonth))}${tile('Cost consumed (work done)', cr2(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target', C_ACH)}${tile('Activities', T.done + ' done', T.started + ' in progress · ' + (T.n - T.done - T.started) + ' not started')}${tile('Actual cost vs work', AC ? cr2(Math.abs(AC.gap)) : '—', AC ? (AC.gap > 0 ? 'actual spend ahead of work (' + AC.n + ' towers with PM cost)' : 'actual spend within work done') : 'PM has not entered tower cost', AC ? (AC.gap > 0 ? 'var(--red)' : 'var(--grn)') : '')}</div>`;
   // overview by tower
-  h += `<div class="stitle">Towers <span class="fnote">Click a tower to mark its activities · working target comes from your activity list and may include carry-over, so it can differ from the signed plan</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th><th>Signed plan</th><th>Working target</th><th>Work done</th><th>Cost (activities)</th><th>Cost ahead of work</th><th>Tower cost (PM)</th><th>Lines done</th></tr></thead><tbody>`;
+  h += `<div class="stitle">Towers <span class="fnote">Click a tower to update its activities · working target comes from your activity list and may include carry-over, so it can differ from the signed plan</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th><th>Signed plan</th><th>Working target</th><th>Cost consumed (work done)</th><th>% done</th><th>Actual cost (PM)</th><th>Actual vs work</th><th>Lines done</th></tr></thead><tbody>`;
+  const gapCell = A => !A ? '<td class="mut">—</td>' : `<td class="${A.gap > 0 ? 'bad' : 'good'}">${A.gap > 0 ? '+' : '−'}${cr(Math.abs(A.gap))}</td>`;
   const projs = towers.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
   projs.forEach(pn => {
-    const pt = towers.filter(t => t.p === pn), pa = acAgg([].concat(...pt.map(t => t.list)));
-    h += `<tr class="acp"><td style="${TH}">${esc(pn)}</td><td></td><td>${cr(pa.budget)}</td><td>${cr(pa.earned)}</td><td>${pa.costN ? cr(pa.cost) : '<span class="mut">—</span>'}</td><td class="${pa.gap === null ? 'mut' : pa.gap > 0 ? 'bad' : 'good'}">${pa.gap === null ? '—' : cr(Math.abs(pa.gap))}</td><td></td><td>${pa.done} / ${pa.n}</td></tr>`;
+    const pt = towers.filter(t => t.p === pn), pl = [].concat(...pt.map(t => t.list)), pa = acAgg(pl), pA = acActual(pl);
+    h += `<tr class="acp"><td style="${TH}">${esc(pn)}</td><td></td><td>${cr(pa.budget)}</td><td>${cr(pa.earned)}</td><td>${pa.budget ? (pa.earned / pa.budget * 100).toFixed(0) : 0}%</td><td>${pA ? cr(pA.pm) : '<span class="mut">—</span>'}</td>${gapCell(pA)}<td>${pa.done} / ${pa.n}</td></tr>`;
     pt.forEach(t => {
-      const a = acAgg(t.list), sg = acSigned(acMonth, t.p, t.b), pm = acPmCost(acMonth, t.p, t.b);
-      h += `<tr class="acr${t.k === acTow ? ' sel' : ''}" data-actow="${esc(t.k)}"><td style="padding-left:26px">${esc(towLabel(t.b))}</td><td>${sg === null ? '<span class="mut">—</span>' : cr(sg)}</td><td>${cr(a.budget)}</td><td>${cr(a.earned)}</td><td>${a.costN ? cr(a.cost) : '<span class="mut">—</span>'}</td><td class="${a.gap === null ? 'mut' : a.gap > 0 ? 'bad' : 'good'}">${a.gap === null ? '—' : cr(Math.abs(a.gap))}</td><td>${pm === null ? '<span class="mut">—</span>' : cr(pm)}</td><td>${a.done} / ${a.n}</td></tr>`;
+      const a = acAgg(t.list), sg = acSigned(acMonth, t.p, t.b), A = acActual(t.list);
+      h += `<tr class="acr${t.k === acTow ? ' sel' : ''}" data-actow="${esc(t.k)}"><td style="padding-left:26px">${esc(towLabel(t.b))}</td><td>${sg === null ? '<span class="mut">—</span>' : cr(sg)}</td><td>${cr(a.budget)}</td><td>${cr(a.earned)}</td><td>${a.budget ? (a.earned / a.budget * 100).toFixed(0) : 0}%</td><td>${A ? cr(A.pm) : '<span class="mut">—</span>'}</td>${gapCell(A)}<td>${a.done} / ${a.n}</td></tr>`;
     });
   });
   h += '</tbody></table></div>';
   // activity lines of the chosen tower
   const sel = towers.find(t => t.k === acTow), st = acAgg(sel.list);
-  h += `<div style="height:22px"></div><div class="stitle">${esc(sel.p)} · ${esc(towLabel(sel.b))} <span class="fnote">${sel.list.length} activities · ${esc(mlabel(acMonth))}</span></div><div class="box scroll"><table><thead><tr><th>Activity</th><th>Planned</th><th>Budget</th><th style="text-align:center">Progress this week</th><th>Cost spent</th><th style="text-align:left">Reading</th></tr></thead><tbody>`;
+  h += `<div style="height:22px"></div><div class="stitle">${esc(sel.p)} · ${esc(towLabel(sel.b))} <span class="fnote">${sel.list.length} activities · ${esc(mlabel(acMonth))}</span></div><div class="box scroll"><table><thead><tr><th>Activity</th><th>Planned</th><th>Budget</th><th style="text-align:center">Progress this week</th><th>Cost consumed (auto)</th></tr></thead><tbody>`;
   let lastG = null;
   sel.list.forEach(a => {
-    if (a.grp !== lastG) { lastG = a.grp; if (a.grp) h += `<tr class="acg"><td colspan="6">${esc(a.grp)}${adm ? `<a href="#" data-acgrp="${esc(a.grp)}">Mark group done</a>` : ''}</td></tr>`; }
-    const s = acSt(a), c = acCs(a), edited = !!acEdits[a.id];
-    const ctl = adm ? `<div class="acst"><button class="n${s === '' ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="none">Not started</button><button class="s${s === 'started' ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="started">Started</button><button class="d${s === 'done' ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="done">Done</button></div>` : `<span class="chip ${s === 'done' ? 'ok' : s === 'started' ? 'warn' : 'neu'}">${s === 'done' ? 'Done' : s === 'started' ? 'Started' : 'Not started'}</span>`;
-    const cc = canC ? `<input class="acc${edited && acEdits[a.id].cost !== undefined ? ' dirty' : ''}" data-aid="${esc(a.id)}" inputmode="decimal" placeholder="₹" value="${c === null || c === undefined ? '' : esc(Number(c).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}))}">` : (c === null || c === undefined ? '<span class="mut">—</span>' : inr(c));
-    h += `<tr><td style="white-space:normal;min-width:220px">${esc(a.activity)}${a.sub ? ` <span class="mut">· ${esc(a.sub)}</span>` : ''}</td><td>${esc(a.planned || '—')}</td><td>${inr(a.budget)}</td><td style="text-align:center">${ctl}</td><td>${cc}</td><td style="text-align:left;white-space:normal">${acRead(a)}</td></tr>`;
+    if (a.grp !== lastG) { lastG = a.grp; if (a.grp) h += `<tr class="acg"><td colspan="5">${esc(a.grp)}${adm ? `<a href="#" data-acgrp="${esc(a.grp)}">Mark group done</a>` : ''}</td></tr>`; }
+    const p = acPct(a), edited = !!(acEdits[a.id] && acEdits[a.id].status !== undefined);
+    const ctl = adm ? `<div class="acst"><button class="n${p === 0 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="none">Not started</button><button class="s${p > 0 && p < 100 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="started">Started</button><button class="d${p === 100 ? ' on' : ''}" data-aid="${esc(a.id)}" data-acs="done">Done</button></div> <input class="acpc${edited ? ' dirty' : ''}" type="number" min="0" max="100" step="5" data-aid="${esc(a.id)}" value="${p}" aria-label="Percent completed"> %` : `<span class="chip ${p === 100 ? 'ok' : p > 0 ? 'warn' : 'neu'}">${p === 100 ? 'Done' : p > 0 ? p + '% done' : 'Not started'}</span>`;
+    h += `<tr><td style="white-space:normal;min-width:220px">${esc(a.activity)}${a.sub ? ` <span class="mut">· ${esc(a.sub)}</span>` : ''}</td><td>${esc(a.planned || '—')}</td><td>${inr(a.budget)}</td><td style="text-align:center;white-space:nowrap">${ctl}</td><td>${inr(a.budget * p / 100)}</td></tr>`;
   });
-  h += `</tbody><tfoot><tr><td>Tower total</td><td></td><td>${inr(st.budget)}</td><td style="text-align:center">Work done ${inr(st.earned)}</td><td>${st.costN ? inr(st.cost) : '—'}</td><td></td></tr></tfoot></table></div>`;
+  h += `</tbody><tfoot><tr><td>Tower total</td><td></td><td>${inr(st.budget)}</td><td style="text-align:center">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td>${inr(st.earned)}</td></tr></tfoot></table></div>`;
   // weekly history
   const wk = acWeekly(all);
-  h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>Started</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
+  h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>In progress</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
   const n = Object.keys(acEdits).length;
   h += `<div class="savebar${n ? ' show' : ''}" id="acBar"><span id="acTxt">${n} activit${n === 1 ? 'y' : 'ies'} changed, not saved yet</span><span>${adm ? `<label class="fnote" style="margin-right:10px">Progress marked as on <input type="date" id="acOn" max="${todayStr()}" value="${acOn || todayStr()}"></label>` : ''}<button class="btn ghost" id="acDisc">Discard</button> <button class="btn pri" id="acSave">Save</button></span></div>`;
   return h;
 }
 async function acSave() {
-  const entries = Object.keys(acEdits).map(id => { const e = acEdits[id], o = {id}; if (e.status !== undefined) o.status = e.status; if (e.cost !== undefined) o.cost = e.cost === null ? '' : e.cost; return o; });
+  const entries = Object.keys(acEdits).map(id => { const e = acEdits[id], o = {id}; if (e.status !== undefined) o.status = e.status; return o; });
   if (!entries.length || busy) return; busy = true;
   try {
     const d = await api('activitySave', {userId:user.id, pin, entries, asOn:($('acOn') || {}).value || todayStr()});
@@ -1505,9 +1501,9 @@ const keepScroll = fn => { const y = window.scrollY; fn(); window.scrollTo(0, y)
 $('app').addEventListener('click', e => {
   if (curQ !== 'ACT') return;
   const st = e.target.closest('[data-acs]');
-  if (st) { acSet(st.dataset.aid, {status:st.dataset.acs === 'none' ? '' : st.dataset.acs}); keepScroll(render); return; }
+  if (st) { acSet(st.dataset.aid, {status:st.dataset.acs === 'none' ? '' : st.dataset.acs === 'started' ? '50' : '100'}); keepScroll(render); return; }
   const gp = e.target.closest('[data-acgrp]');
-  if (gp) { e.preventDefault(); const sel = acTowers(acMonth).find(t => t.k === acTow); if (sel) sel.list.filter(a => a.grp === gp.dataset.acgrp).forEach(a => acSet(a.id, {status:'done'})); keepScroll(render); return; }
+  if (gp) { e.preventDefault(); const sel = acTowers(acMonth).find(t => t.k === acTow); if (sel) sel.list.filter(a => a.grp === gp.dataset.acgrp).forEach(a => acSet(a.id, {status:'100'})); keepScroll(render); return; }
   const tw = e.target.closest('[data-actow]'); if (tw) { acTow = tw.dataset.actow; render(); return; }
   if (e.target.id === 'acSave') acSave();
   else if (e.target.id === 'acDisc') { acEdits = {}; keepScroll(render); }
@@ -1515,9 +1511,9 @@ $('app').addEventListener('click', e => {
   else if (e.target.id === 'acImpCancel') { acImp = null; render(); }
 });
 $('app').addEventListener('input', e => {
-  const i = e.target.closest ? e.target.closest('.acc') : null; if (!i) return;
-  const v = parseAmt(i.value); if (Number.isNaN(v)) { i.style.borderColor = 'var(--red)'; return; }
-  i.style.borderColor = ''; acSet(i.dataset.aid, {cost:v === '' ? null : v}); i.classList.add('dirty'); acBar();
+  const i = e.target.closest ? e.target.closest('.acpc') : null; if (!i) return;
+  const v = parseFloat(i.value); if (!isFinite(v) || v < 0 || v > 100) { i.style.borderColor = 'var(--red)'; return; }
+  i.style.borderColor = ''; acSet(i.dataset.aid, {status:String(Math.round(v))}); i.classList.add('dirty'); acBar();
 });
 $('app').addEventListener('change', e => {
   const t = e.target;
@@ -1525,7 +1521,7 @@ $('app').addEventListener('change', e => {
   else if (t.id === 'acOn') acOn = t.value;
   else if (t.id === 'acFile' && t.files && t.files[0]) acLoad(t.files[0]);
   else if (t.classList && t.classList.contains('acmap')) { acImp.map[t.dataset.k] = t.value; }
-  else if (t.classList && t.classList.contains('acc')) keepScroll(render);
+  else if (t.classList && t.classList.contains('acpc')) keepScroll(render);
 });
 
 // ---- CEO panel: cost vs work done
@@ -1540,12 +1536,11 @@ function chartWeekly(pts) {
   return s + '</svg>';
 }
 
+const cr2 = v => Math.abs(v) >= 1e7 ? cr1(v) : '₹' + (v / 1e5).toFixed(1) + ' L';
 // ---- CEO journey line (Start → Complete): every activity is a dot on a winding line, the current stage blinks
 let jUid = 0;
 const jTxt = a => a.activity + (a.sub ? ' · ' + a.sub : '');
 const jClip = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
-const jEarn = a => a.budget * acCredit(acSt(a));
-const jAhead = a => { const c = acCs(a); return c !== null && c !== undefined && c > jEarn(a) + 1; };
 function jGeom(n, o) {
   const per = o.per, R = Math.max(1, Math.ceil(n / per)), s = (o.xr - o.xl) / (per + 1), rad = o.rg / 2, arc = Math.PI * rad, rows = [], pts = [];
   let left = n, acc = 0;
@@ -1559,98 +1554,88 @@ function jGeom(n, o) {
 }
 function journeySvg(list, o) {
   const n = list.length, u = ++jUid, G = jGeom(n, o), W = o.W, H = o.top + (G.R - 1) * o.rg + o.bot, maxB = Math.max(1, ...list.map(a => a.budget));
-  const rd = a => o.r0 + o.r1 * Math.sqrt(a.budget / maxB), st = list.map(acSt);
-  let c = st.findIndex(x => x !== 'done'); if (c < 0) c = n;
-  const base = c > 0 ? G.pts[c - 1].len : 0, lit = (c < n && st[c] === 'started') ? base + (G.pts[c].len - base) * 0.5 : base, allDone = c === n;
+  const rd = a => o.r0 + o.r1 * Math.sqrt(a.budget / maxB), cr = list.map(a => acCredit(acSt(a)));
+  let c = cr.findIndex(x => x < 1); if (c < 0) c = n;
+  const base = c > 0 ? G.pts[c - 1].len : 0, lit = c < n ? base + (G.pts[c].len - base) * cr[c] : base, allDone = c === n;
   let d = `M${G.rows[0].x0},${G.rows[0].y}`;
   G.rows.forEach((w, r) => { d += ` L${w.x1},${w.y}`; if (r < G.R - 1) d += ` A${G.rad},${G.rad} 0 0 ${w.dir > 0 ? 1 : 0} ${w.x1},${w.y + o.rg}`; });
-  const last = G.rows[G.R - 1], fs = o.big ? 11 : 9;
-  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc('Progress line from start to complete: ' + st.filter(x => x === 'done').length + ' of ' + n + ' activities done')}"><defs><filter id="jg${u}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jh${u}" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" stop-color="${NEON}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs>`;
+  const last = G.rows[G.R - 1], fs = o.big ? 11 : 9, nDone = cr.filter(x => x >= 1).length, nPart = cr.filter(x => x > 0 && x < 1).length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc('Progress line from start to complete: ' + nDone + ' of ' + n + ' activities done')}"><defs><filter id="jg${u}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jh${u}" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" stop-color="${NEON}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs>`;
   s += `<path d="${d}" pathLength="1000" fill="none" stroke="#d5dcea" stroke-width="${o.big ? 5 : 4}" stroke-linecap="round"/>`;
   if (lit > 0) s += `<path d="${d}" pathLength="1000" fill="none" stroke="${NEON}" stroke-width="${o.big ? 5 : 4}" stroke-linecap="round" stroke-dasharray="${(lit / G.total * 1000).toFixed(2)} 2000" filter="url(#jg${u})"/>`;
-  // group names above the line (large view only)
   if (o.big) {
     const gs = []; list.forEach((a, i) => { const g = String(a.grp || a.activity).split(' › ')[0], p = G.pts[i], z = gs[gs.length - 1]; if (z && z.g === g && z.row === p.row) { z.x1 = p.x; } else gs.push({g, row:p.row, x0:p.x, x1:p.x}); });
     gs.forEach(z => { const lo = Math.min(z.x0, z.x1), hi = Math.max(z.x0, z.x1), wd = hi - lo + G.s * 0.9, ch = Math.floor(wd / 6.2); if (ch < 4) return; s += `<text x="${(lo + hi) / 2}" y="${G.rows[z.row].y - o.r0 - o.r1 - 9}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${NTXT}">${esc(jClip(z.g, ch))}</text>`; });
   }
-  // start and complete
   s += `<circle cx="${G.rows[0].x0}" cy="${G.rows[0].y}" r="${o.big ? 8 : 6}" fill="${NAXIS}"/><text x="${G.rows[0].x0}" y="${G.rows[0].y + (o.big ? 26 : 19)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${NAXIS}" letter-spacing=".06em">START</text>`;
   s += `<circle cx="${last.x1}" cy="${last.y}" r="${o.big ? 9 : 7}" fill="${allDone ? NEON : '#fff'}" stroke="${NAXIS}" stroke-width="2.5"/>` + (allDone ? `<text x="${last.x1}" y="${last.y + 4}" text-anchor="middle" font-size="${o.big ? 12 : 9}" font-weight="700" fill="#fff">✓</text>` : '') + `<text x="${Math.min(W - 30, Math.max(30, last.x1))}" y="${last.y + (o.big ? 28 : 20)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${NAXIS}" letter-spacing=".06em">COMPLETE</text>`;
-  // activities
   list.forEach((a, i) => {
-    const p = G.pts[i], r = rd(a), x = st[i];
-    const fill = x === 'done' ? NEON : x === 'started' ? `url(#jh${u})` : '#fff', stroke = x === 'not started' || x === '' ? '#8f9bb8' : NEON;
+    const p = G.pts[i], r = rd(a), x = cr[i], pc = Math.round(x * 100);
+    const fill = x >= 1 ? NEON : x > 0 ? `url(#jh${u})` : '#fff', stroke = x > 0 ? NEON : '#8f9bb8';
     if (i === c) s += `<circle class="jnow" cx="${p.x}" cy="${p.y}" r="${r + 5}" fill="none" stroke="#ff7a00" stroke-width="3.5"/>`;
     s += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
-    if (jAhead(a)) s += `<circle cx="${p.x + r * 0.8}" cy="${p.y - r * 0.8}" r="${o.big ? 4.2 : 3.2}" fill="#dc2f4f" stroke="#fff" stroke-width="1.5"/>`;
-    const cs = acCs(a), stTxt = x === 'done' ? 'Done' : x === 'started' ? 'Started (counts half)' : 'Not started';
-    s += `<circle cx="${p.x}" cy="${p.y}" r="${r + 6}" fill="transparent" data-tip="${esc(jTxt(a) + '\n' + (a.grp || '') + '\nBudget ' + inr(a.budget) + '\n' + stTxt + (a.statusOn ? ' · marked ' + dshort(a.statusOn) : '') + '\n' + (cs === null || cs === undefined ? 'Cost not entered' : 'Cost ' + inr(cs) + (jAhead(a) ? ' — ahead of work' : '')) + (i === c ? '\n▶ Current stage' : ''))}"/>`;
+    s += `<circle cx="${p.x}" cy="${p.y}" r="${r + 6}" fill="transparent" data-tip="${esc(jTxt(a) + '\n' + (a.grp || '') + '\nBudget ' + inr(a.budget) + '\n' + (pc >= 100 ? 'Done' : pc > 0 ? pc + '% complete' : 'Not started') + (a.statusOn && pc > 0 ? ' · marked ' + dshort(a.statusOn) : '') + '\nCost consumed ' + inr(a.budget * x) + (i === c ? '\n▶ Current stage' : ''))}"/>`;
   });
   if (o.big && c < n) {
-    const p = G.pts[c], tx = 'NOW · ' + jClip(jTxt(list[c]), 44), wd = tx.length * 6.3 + 18, px = Math.min(W - wd - 6, Math.max(6, p.x - wd / 2)), py = p.y + o.r0 + o.r1 + 14;
+    const p = G.pts[c], tx = 'NOW · ' + jClip(jTxt(list[c]), 44) + (cr[c] > 0 ? ' · ' + Math.round(cr[c] * 100) + '%' : ''), wd = tx.length * 6.3 + 18, px = Math.min(W - wd - 6, Math.max(6, p.x - wd / 2)), py = p.y + o.r0 + o.r1 + (c < 2 ? 30 : 14);
     s += `<rect x="${px}" y="${py}" width="${wd}" height="22" rx="11" fill="#fff4e8" stroke="#ff7a00"/><text x="${px + wd / 2}" y="${py + 15}" text-anchor="middle" font-size="11" font-weight="700" fill="#b34700">${esc(tx)}</text>`;
   }
-  return {svg:s + '</svg>', cur:c < n ? list[c] : null, n, done:st.filter(x => x === 'done').length, started:st.filter(x => x === 'started').length};
+  return {svg:s + '</svg>', cur:c < n ? list[c] : null, n, done:nDone, started:nPart};
 }
-function jBars(a, sm) {
+function jBars(a, ac) {
   const bar = (lab, f, col, val) => `<div class="jb"><span>${lab}</span><div class="t"><i style="width:${Math.max(0, Math.min(100, f)).toFixed(1)}%;background:${col}"></i></div><span class="v">${val}</span></div>`;
-  let h = bar('Work done', a.budget ? a.earned / a.budget * 100 : 0, NEON, `${cr1(a.earned)} of ${cr1(a.budget)} budget`);
-  if (a.costN) {
-    h += bar('Cost spent', a.budgetCosted ? a.cost / a.budgetCosted * 100 : 0, a.gap > 0 ? '#dc2f4f' : '#16a361', `${cr1(a.cost)} on ${a.costN} costed`);
-    h += `<div class="fnote" style="margin:2px 0 0">${a.gap > 0 ? `<b style="color:var(--red)">${cr1(a.gap)} spent beyond the work done</b>` : '<b style="color:var(--grn)">Spending is within the work done</b>'} on those ${a.costN} activities (their work done ${cr1(a.earnedCosted)}, their budget ${cr1(a.budgetCosted)}).</div>`;
-  } else h += `<div class="fnote" style="margin:2px 0 0">Cost per activity not entered yet, so wastage cannot be read.</div>`;
+  let h = bar('Budget consumed by work', a.budget ? a.earned / a.budget * 100 : 0, NEON, `${cr2(a.earned)} of ${cr2(a.budget)}`);
+  if (ac) {
+    h += bar('Actual cost (PM)', ac.budget ? ac.pm / ac.budget * 100 : 0, ac.gap > 0 ? '#dc2f4f' : '#16a361', cr2(ac.pm));
+    h += `<div class="fnote" style="margin:2px 0 0">${ac.gap > 0 ? `<b style="color:var(--red)">${cr2(ac.gap)} actual spend beyond the work done</b>` : '<b style="color:var(--grn)">Actual spend is within the work done</b>'} (actual ${cr2(ac.pm)} vs work worth ${cr2(ac.earned)}).</div>`;
+  } else h += `<div class="fnote" style="margin:2px 0 0">The PM has not entered the actual cost for this tower yet, so wastage cannot be read.</div>`;
   return h;
 }
 function journeyLegend() {
   const dot = (f, st) => `<svg width="16" height="16" viewBox="0 0 16 16"><defs><linearGradient id="jl${st}" x1="0" x2="1"><stop offset="50%" stop-color="${NEON}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs><circle cx="8" cy="8" r="6" fill="${f}" stroke="${f === '#fff' ? '#8f9bb8' : NEON}" stroke-width="2"/></svg>`;
-  return `<div class="jlg"><span>${dot(NEON, 'd')}Done</span><span>${dot('url(#jlh)', 'h').replace('jl' + 'h', 'jlh')}Started (half)</span><span>${dot('#fff', 'n')}Not started</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle class="jnow" cx="9" cy="9" r="6" fill="none" stroke="#ff7a00" stroke-width="3"/></svg>Current stage (blinking)</span><span><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="#dc2f4f"/></svg>Cost ahead of work</span><span>Bigger dot = bigger budget</span></div>`;
+  return `<div class="jlg"><span>${dot(NEON, 'd')}Done</span><span>${dot('url(#jlh)', 'h')}Part done</span><span>${dot('#fff', 'n')}Not started</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle class="jnow" cx="9" cy="9" r="6" fill="none" stroke="#ff7a00" stroke-width="3"/></svg>Current stage (blinking)</span><span>Bigger dot = bigger budget</span></div>`;
 }
 function journeyCard(list, big, key) {
   list = list.slice().sort((x, y) => x.month.localeCompare(y.month) || x.seq - y.seq);
   const o = big ? {W:980, per:10, xl:76, xr:896, rg:112, top:50, bot:74, r0:5, r1:6, big:true} : {W:470, per:Math.min(16, Math.max(9, Math.ceil(list.length / 3))), xl:42, xr:424, rg:58, top:26, bot:34, r0:3.5, r1:3.5, big:false};
-  const J = journeySvg(list, o), a = acAgg(list);
-  const head = `<div class="jhd"><b>${key ? esc(towLabel(key)) : 'Progress line'}</b><span>${J.n} activities · <b style="color:${C_ACH}">${J.done}</b> done · ${J.started} started · ${J.n - J.done - J.started} not started</span></div>`;
+  const J = journeySvg(list, o), a = acAgg(list), ac = acActual(list);
+  const head = `<div class="jhd"><b>${key ? esc(towLabel(key)) : 'Progress line'}</b><span>${J.n} activities · <b style="color:${C_ACH}">${J.done}</b> done · ${J.started} in progress · ${J.n - J.done - J.started} not started</span></div>`;
   const now = J.cur ? `<div class="jnowtx"><b>Now:</b> ${esc(jClip(jTxt(J.cur), big ? 120 : 60))}${J.cur.grp ? ' <span class="fnote">(' + esc(String(J.cur.grp).split(' › ')[0]) + ')</span>' : ''}</div>` : `<div class="jnowtx"><b style="color:var(--grn)">All activities are done.</b></div>`;
-  return `<div class="jcard${big ? '' : ' sm clk'}"${big ? '' : ` data-cdp="T|${esc(key)}" title="Open this tower"`}>${head}${J.svg}${big ? '' : now}${jBars(a, !big)}</div>`;
+  return `<div class="jcard${big ? '' : ' sm clk'}"${big ? '' : ` data-cdp="T|${esc(key)}" title="Open this tower"`}>${head}${J.svg}${big ? '' : now}${jBars(a, ac)}</div>`;
 }
 function cdWork() {
   const sc = cdScope();
-  let h = `<div style="height:22px"></div><div class="stitle">Cost vs work done <span class="fnote">Activity level · work done = budget of activities marked done (Started counts half)</span></div><div class="box pad">`;
-  if (!ACTS.length) return h + '<div class="mut" style="font-size:13px">No activity list yet. Once Admin imports it and marks progress weekly, this shows where cost is running ahead of work.</div></div>';
+  let h = `<div style="height:22px"></div><div class="stitle">Budget vs work done <span class="fnote">Work done = budget × % completed, and that is the cost consumed · compared with the actual cost the PM reports for the tower</span></div><div class="box pad">`;
+  if (!ACTS.length) return h + '<div class="mut" style="font-size:13px">No activity list yet. Once Admin imports it and updates progress weekly, this shows how much budget the completed work has consumed.</div></div>';
   const list = ACTS.filter(a => (sc.pf === 'ALL' || a.project === sc.pf) && (!sc.tw || a.building === sc.tw) && (!cd.sel || cd.sel.indexOf(a.month) >= 0));
   if (!list.length) return h + `<div class="mut" style="font-size:13px">No activities for this selection. Activity lists exist for ${esc(acMonths().map(mlabel).join(', '))}.</div></div>`;
-  const t = acAgg(list), pd = t.budget ? t.earned / t.budget * 100 : 0;
-  h += `<div class="cdtxt" style="margin:0 0 12px">Of a working target of <b>${cr1(t.budget)}</b>, work worth <b>${cr1(t.earned)}</b> (<b>${pd.toFixed(0)}%</b>) is done${t.costN ? ` and <b>${cr1(t.cost)}</b> has been spent. ` + (t.gap > 0 ? `Net, spending is ahead of the work done by <b style="color:var(--red)">${cr1(t.gap)}</b>.` : 'Spending is within the value of work done.') + ` <span class="fnote">Cost entered for ${t.costN} of ${t.n} activities.</span>` : '. <span class="fnote">Cost per activity has not been entered yet, so waste cannot be read.</span>'}</div>`;
+  const t = acAgg(list), pd = t.budget ? t.earned / t.budget * 100 : 0, AC = acActual(list);
+  h += `<div class="cdtxt" style="margin:0 0 12px">Of a working target of <b>${cr2(t.budget)}</b>, work worth <b>${cr2(t.earned)}</b> (<b>${pd.toFixed(0)}%</b>) is done, so that much of the budget is consumed.${AC ? ` PMs report actual cost of <b>${cr2(AC.pm)}</b> on ${AC.n} tower${AC.n === 1 ? '' : 's'}, against work worth <b>${cr2(AC.earned)}</b> there: ` + (AC.gap > 0 ? `spending is ahead of the work by <b style="color:var(--red)">${cr2(AC.gap)}</b>.` : 'spending is within the work done.') : ' <span class="fnote">No actual tower cost entered by PMs yet, so wastage cannot be read.</span>'}</div>`;
   const wk = acWeekly(list), anyMark = wk.some(w => w.done || w.st);
-  const wkHtml = `<div class="fnote" style="margin-bottom:6px">Work done each week, as % of working target</div>` + (anyMark ? chartWeekly(wk) : '<div class="mut" style="font-size:13px">The weekly line appears after Admin makes the first weekly marks.</div>');
+  const wkHtml = `<div class="fnote" style="margin-bottom:6px">Work done each week, as % of working target</div>` + (anyMark ? chartWeekly(wk) : '<div class="mut" style="font-size:13px">The weekly line appears after Admin updates progress.</div>');
   if (cd.level !== 'DEPT') {
     h += journeyLegend();
     if (cd.level === 'TOWER') h += journeyCard(list, true, null);
     else {
       const tw = []; list.forEach(a => { let g = tw.find(x => x.k === a.building); if (!g) { g = {k:a.building, list:[]}; tw.push(g); } g.list.push(a); });
-      tw.sort((x, y) => acAgg(y.list).gap - acAgg(x.list).gap || 0);
       h += `<div class="fnote" style="margin-bottom:8px">One line per tower. Click a tower to open it in full.</div><div class="jgrid">${tw.map(g => journeyCard(g.list, false, g.k)).join('')}</div>`;
     }
-    h += `<div style="height:14px"></div><div class="jwk">` + wkHtml + `</div>` + `<div style="height:8px"></div>`;
+    h += `<div style="height:14px"></div><div class="jwk">` + wkHtml + `</div><div style="height:8px"></div>`;
   } else {
-    // grouping: department → projects, project → towers, tower → activity groups
-    const key = cd.level === 'DEPT' ? (a => a.project) : cd.level === 'PROJECT' ? (a => a.building) : (a => String(a.grp || a.activity).split(' › ')[0]);
-    const lab = cd.level === 'PROJECT' ? towLabel : (x => x), gs = [];
-    list.forEach(a => { const k = key(a); let g = gs.find(x => x.k === k); if (!g) { g = {k, list:[]}; gs.push(g); } g.list.push(a); });
-    const rows = gs.map(g => { const a = acAgg(g.list); return {k:g.k, a, done:a.budget ? a.earned / a.budget * 100 : 0, cost:a.budgetCosted ? a.cost / a.budgetCosted * 100 : null}; }).sort((x, y) => (y.a.gap || 0) - (x.a.gap || 0) || x.done - y.done);
-    const mx = Math.max(100, ...rows.map(r => r.cost || 0));
-    let left = `<div class="fnote" style="margin-bottom:6px">Bar = work done as % of working target · ◆ = cost spent as % of the target of the activities costed</div>`;
+    const gs = []; list.forEach(a => { let g = gs.find(x => x.k === a.project); if (!g) { g = {k:a.project, list:[]}; gs.push(g); } g.list.push(a); });
+    const rows = gs.map(g => { const a = acAgg(g.list), A = acActual(g.list); return {k:g.k, a, A, done:a.budget ? a.earned / a.budget * 100 : 0, act:A && A.budget ? A.pm / A.budget * 100 : null}; }).sort((x, y) => ((y.A ? y.A.gap : 0) - (x.A ? x.A.gap : 0)) || x.done - y.done);
+    const mx = Math.max(100, ...rows.map(r => r.act || 0));
+    let left = `<div class="fnote" style="margin-bottom:6px">Bar = budget consumed by work done (% of working target) · ◆ = actual cost reported by PMs, as % of the target of those towers</div>`;
     rows.slice(0, 14).forEach(r => {
-      const flag = r.a.gap !== null && r.a.gap > 0;
-      left += `<div class="rk" data-tip="${esc(lab(r.k) + '\nWork done ' + cr1(r.a.earned) + ' of ' + cr1(r.a.budget) + '\nCost ' + (r.a.costN ? cr1(r.a.cost) : 'not entered') + (r.a.gap !== null ? '\n' + (flag ? 'Cost ahead of work ' : 'Within work done by ') + cr1(Math.abs(r.a.gap)) : ''))}"><span class="rkn">${esc(lab(r.k))}</span><div class="rkt"><i style="width:${Math.min(100, r.done / mx * 100)}%;background:${C_ACH}"></i><s style="left:${100 / mx * 100}%"></s>${r.cost !== null ? `<b style="left:${Math.min(100, r.cost / mx * 100)}%;border-color:${flag ? 'var(--red)' : 'var(--grn)'}"></b>` : ''}</div><span class="rkv" style="width:175px;color:${flag ? 'var(--red)' : 'var(--txt)'}">${r.done.toFixed(0)}% done${r.a.gap !== null ? (flag ? ' · ' + cr1(r.a.gap) + ' ahead' : '') : ''}</span></div>`;
+      const flag = r.A && r.A.gap > 0;
+      left += `<div class="rk" data-cdgo="${esc(r.k)}" data-tip="${esc(r.k + '\nWork done ' + cr2(r.a.earned) + ' of ' + cr2(r.a.budget) + '\nActual cost (PM) ' + (r.A ? cr2(r.A.pm) + ' on ' + r.A.n + ' towers' : 'not entered') + (r.A ? '\n' + (flag ? 'Actual ahead of work by ' : 'Within work done by ') + cr2(Math.abs(r.A.gap)) : ''))}"><span class="rkn">${esc(r.k)}</span><div class="rkt"><i style="width:${Math.min(100, r.done / mx * 100)}%;background:${C_ACH}"></i><s style="left:${100 / mx * 100}%"></s>${r.act !== null ? `<b style="left:${Math.min(100, r.act / mx * 100)}%;border-color:${flag ? 'var(--red)' : 'var(--grn)'}"></b>` : ''}</div><span class="rkv" style="width:175px;color:${flag ? 'var(--red)' : 'var(--txt)'}">${r.done.toFixed(0)}% done${flag ? ' · ' + cr2(r.A.gap) + ' ahead' : ''}</span></div>`;
     });
-    if (rows.length > 14) left += `<div class="fnote">… and ${rows.length - 14} more. Pick a project above to narrow down.</div>`;
-    const right = wkHtml;
-    h += `<div class="tc" style="grid-template-columns:1.1fr 1fr;margin-bottom:12px"><div>${left}</div><div>${right}</div></div>`;
+    h += `<div class="tc" style="grid-template-columns:1.1fr 1fr;margin-bottom:12px"><div>${left}</div><div>${wkHtml}</div></div>`;
   }
-  // activities where cost runs ahead of work
-  const lines = list.map(a => { const c = a.cost; if (c === null) return null; const e = a.budget * acCredit(a.status); return {a, gap:c - e, e, c}; }).filter(x => x && x.gap > 1).sort((x, y) => y.gap - x.gap).slice(0, 6);
-  if (lines.length) h += `<div class="fnote" style="margin:6px 0 4px">Activities where cost is ahead of work, largest first</div><table><thead><tr><th>Activity</th><th style="text-align:left">Tower</th><th>Cost spent</th><th>Work done</th><th>Ahead by</th></tr></thead><tbody>${lines.map(x => `<tr><td style="white-space:normal">${esc(x.a.activity)}${x.a.sub ? ' · ' + esc(x.a.sub) : ''}</td><td style="text-align:left">${esc(x.a.project)} · ${esc(towLabel(x.a.building))}</td><td>${cr1(x.c)}</td><td>${cr1(x.e)}</td><td class="bad">${cr1(x.gap)}</td></tr>`).join('')}</tbody></table>`;
+  // towers where the actual cost is ahead of the work done
+  const tg = {}; list.forEach(a => { const k = a.project + '|' + a.building; (tg[k] = tg[k] || []).push(a); });
+  const lines = Object.keys(tg).map(k => { const A = acActual(tg[k]); return A && A.gap > 1 ? {k, A, a:tg[k][0]} : null; }).filter(Boolean).sort((x, y) => y.A.gap - x.A.gap).slice(0, 8);
+  if (lines.length) h += `<div class="fnote" style="margin:6px 0 4px">Towers where actual cost is ahead of the work done, largest first</div><table><thead><tr><th style="text-align:left">Tower</th><th>Work done</th><th>Actual cost (PM)</th><th>Ahead by</th></tr></thead><tbody>${lines.map(x => `<tr><td style="text-align:left">${esc(x.a.project)} · ${esc(towLabel(x.a.building))}</td><td>${cr2(x.A.earned)}</td><td>${cr2(x.A.pm)}</td><td class="bad">${cr2(x.A.gap)}</td></tr>`).join('')}</tbody></table>`;
   return h + '</div>';
 }
 
