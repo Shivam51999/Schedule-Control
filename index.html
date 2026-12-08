@@ -1517,7 +1517,6 @@ function renderActivities() {
     });
   });
   h += '</tbody></table></div>';
-  h += sigBoard(all);
   { const tl = towers.find(t => t.k === acTow); if (tl) h += `<div style="height:22px"></div><div class="stitle">Progress line <span class="fnote">${esc(tl.p)} · ${esc(towLabel(tl.b))} · Start → Complete · double-click to zoom</span></div><div class="box pad">${journeyLegend()}${journeyCard(tl.list, true, null)}</div>`; }
   // activity lines of the chosen tower, laid out like the Plan vs Achievement sheet
   const sel = towers.find(t => t.k === acTow), st = acAgg(sel.list);
@@ -1640,31 +1639,31 @@ function jGeom(n, o) {
 }
 function journeySvg(list, o) {
   const n = list.length, u = ++jUid, G = jGeom(n, o), W = o.W, H = o.top + (G.R - 1) * o.rg + o.bot, maxB = Math.max(1, ...list.map(a => a.budget));
-  const rd = a => o.r0 + o.r1 * Math.sqrt(a.budget / maxB), cr = list.map(a => acCredit(acSt(a)));
+  const tsg = listSig(list), TC = SIG[tsg.k].c, rd = a => o.r0 + o.r1 * Math.sqrt(a.budget / maxB), cr = list.map(a => acCredit(acSt(a)));
   let c = cr.findIndex(x => x < 1); if (c < 0) c = n;
   const base = c > 0 ? G.pts[c - 1].len : 0, lit = c < n ? base + (G.pts[c].len - base) * cr[c] : base, allDone = c === n;
   let d = `M${G.rows[0].x0},${G.rows[0].y}`;
   G.rows.forEach((w, r) => { d += ` L${w.x1},${w.y}`; if (r < G.R - 1) d += ` A${G.rad},${G.rad} 0 0 ${w.dir > 0 ? 1 : 0} ${w.x1},${w.y + o.rg}`; });
   const last = G.rows[G.R - 1], fs = o.big ? 11 : 9, nDone = cr.filter(x => x >= 1).length, nPart = cr.filter(x => x > 0 && x < 1).length;
-  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc('Progress line from start to complete: ' + nDone + ' of ' + n + ' activities done')}"><defs><filter id="jg${u}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jh${u}" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" stop-color="${NEON}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs>`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc('Progress line from start to complete: ' + nDone + ' of ' + n + ' activities done')}"><defs><filter id="jg${u}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jh${u}" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" stop-color="${TC}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs>`;
   s += `<path d="${d}" pathLength="1000" fill="none" stroke="#d5dcea" stroke-width="${o.big ? 5 : 4}" stroke-linecap="round"/>`;
-  if (lit > 0) s += `<path d="${d}" pathLength="1000" fill="none" stroke="${NEON}" stroke-width="${o.big ? 5 : 4}" stroke-linecap="round" stroke-dasharray="${(lit / G.total * 1000).toFixed(2)} 2000" filter="url(#jg${u})"/>`;
+  if (lit > 0) s += `<path d="${d}" pathLength="1000" fill="none" stroke="${TC}" stroke-width="${o.big ? 5 : 4}" stroke-linecap="round" stroke-dasharray="${(lit / G.total * 1000).toFixed(2)} 2000" filter="url(#jg${u})"/>`;
   if (o.big) {
     const gs = []; list.forEach((a, i) => { const g = String(a.grp || a.activity).split(' › ')[0], p = G.pts[i], z = gs[gs.length - 1]; if (z && z.g === g && z.row === p.row) { z.x1 = p.x; } else gs.push({g, row:p.row, x0:p.x, x1:p.x}); });
     gs.forEach(z => { const lo = Math.min(z.x0, z.x1), hi = Math.max(z.x0, z.x1), wd = hi - lo + G.s * 0.9, ch = Math.floor(wd / 6.2); if (ch < 4) return; s += `<text x="${(lo + hi) / 2}" y="${G.rows[z.row].y - o.r0 - o.r1 - 9}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${NTXT}">${esc(jClip(z.g, ch))}</text>`; });
   }
   s += `<circle cx="${G.rows[0].x0}" cy="${G.rows[0].y}" r="${o.big ? 8 : 6}" fill="${NAXIS}"/><text x="${G.rows[0].x0}" y="${G.rows[0].y + (o.big ? 26 : 19)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${NAXIS}" letter-spacing=".06em">START</text>`;
-  s += `<circle cx="${last.x1}" cy="${last.y}" r="${o.big ? 9 : 7}" fill="${allDone ? NEON : '#fff'}" stroke="${NAXIS}" stroke-width="2.5"/>` + (allDone ? `<text x="${last.x1}" y="${last.y + 4}" text-anchor="middle" font-size="${o.big ? 12 : 9}" font-weight="700" fill="#fff">✓</text>` : '') + `<text x="${Math.min(W - 30, Math.max(30, last.x1))}" y="${last.y + (o.big ? 28 : 20)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${NAXIS}" letter-spacing=".06em">COMPLETE</text>`;
+  s += `<circle cx="${last.x1}" cy="${last.y}" r="${o.big ? 9 : 7}" fill="${allDone ? TC : '#fff'}" stroke="${NAXIS}" stroke-width="2.5"/>` + (allDone ? `<text x="${last.x1}" y="${last.y + 4}" text-anchor="middle" font-size="${o.big ? 12 : 9}" font-weight="700" fill="#fff">✓</text>` : '') + `<text x="${Math.min(W - 30, Math.max(30, last.x1))}" y="${last.y + (o.big ? 28 : 20)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${NAXIS}" letter-spacing=".06em">COMPLETE</text>`;
   list.forEach((a, i) => {
     const p = G.pts[i], r = rd(a), x = cr[i], pc = Math.round(x * 100);
-    const sg = actSig(a), fill = x >= 1 ? NEON : x > 0 ? `url(#jh${u})` : '#fff', stroke = x >= 1 ? NEON : x > 0 ? SIG[sg.k].c : '#8f9bb8';
-    if (i === c) s += `<circle class="jnow" cx="${p.x}" cy="${p.y}" r="${r + 5}" fill="none" stroke="#ff7a00" stroke-width="3.5"/>`;
+    const sg = actSig(a), fill = x >= 1 ? TC : x > 0 ? `url(#jh${u})` : '#fff', stroke = x >= 1 ? TC : x > 0 ? SIG[sg.k].c : '#8f9bb8';
+    if (i === c) s += `<circle class="jnow" cx="${p.x}" cy="${p.y}" r="${r + 5}" fill="none" stroke="${TC}" stroke-width="3.5"/>`;
     s += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${x > 0 && x < 1 ? 3.2 : 2.2}"/>`;
     s += `<circle cx="${p.x}" cy="${p.y}" r="${r + 6}" fill="transparent" data-tip="${esc(jTxt(a) + '\n' + (a.grp || '') + '\nBudget ' + inr(a.budget) + '\n' + (pc >= 100 ? 'Done' : pc > 0 ? pc + '% complete' : 'Not started') + (a.statusOn && pc > 0 ? ' · marked ' + dshort(a.statusOn) : '') + (pc > 0 && pc < 100 ? '\nSignal: ' + SIG[sg.k].t + (sg.days !== null ? ' · last marked ' + sg.days + ' day' + (sg.days === 1 ? '' : 's') + ' ago' : '') : '') + '\nCost consumed ' + inr(a.budget * x) + (i === c ? '\n▶ Current stage' : ''))}"/>`;
   });
   if (o.big && c < n) {
     const p = G.pts[c], tx = 'NOW · ' + jClip(jTxt(list[c]), 44) + (cr[c] > 0 ? ' · ' + Math.round(cr[c] * 100) + '%' : ''), wd = tx.length * 6.3 + 18, px = Math.min(W - wd - 6, Math.max(6, p.x - wd / 2)), py = p.y + o.r0 + o.r1 + (c < 2 ? 30 : 14);
-    s += `<rect x="${px}" y="${py}" width="${wd}" height="22" rx="11" fill="#fff4e8" stroke="#ff7a00"/><text x="${px + wd / 2}" y="${py + 15}" text-anchor="middle" font-size="11" font-weight="700" fill="#b34700">${esc(tx)}</text>`;
+    s += `<rect x="${px}" y="${py}" width="${wd}" height="22" rx="11" fill="#fff" stroke="${TC}" stroke-width="2"/><text x="${px + wd / 2}" y="${py + 15}" text-anchor="middle" font-size="11" font-weight="700" fill="#1c2433">${esc(tx)}</text>`;
   }
   return {svg:s + '</svg>', cur:c < n ? list[c] : null, n, done:nDone, started:nPart};
 }
@@ -1679,9 +1678,9 @@ function jBars(a, ac) {
 }
 function journeyLegend() {
   const dot = (f, st) => `<svg width="16" height="16" viewBox="0 0 16 16"><defs><linearGradient id="jl${st}" x1="0" x2="1"><stop offset="50%" stop-color="${NEON}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs><circle cx="8" cy="8" r="6" fill="${f}" stroke="${f === '#fff' ? '#8f9bb8' : NEON}" stroke-width="2"/></svg>`;
-  return `<div class="jlg"><span>${dot(NEON, 'd')}Done</span><span>${dot('url(#jlh)', 'h')}Part done</span><span>${dot('#fff', 'n')}Not started</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle class="jnow" cx="9" cy="9" r="6" fill="none" stroke="#ff7a00" stroke-width="3"/></svg>Current stage (blinking)</span><span>Bigger dot = bigger budget</span><span><i class="sgd" style="background:#16a361"></i>Smooth</span><span><i class="sgd" style="background:#e7a712"></i>Slow (7–13 days idle)</span><span><i class="sgd" style="background:#dc2f4f"></i>Stuck (14+ days idle)</span><span class="fnote">Double-click a line to zoom · double-click again to restore</span></div>`;
-}
-// ---- activity signals: smooth / slow / stuck, in railway-signal colours
+  const sg = c => `<i class="sgd" style="background:${c}"></i>`;
+  return `<div class="jlg"><span>${dot('#00b4ff', 'd')}Done</span><span>${dot('url(#jlh)', 'h')}Part done</span><span>${dot('#fff', 'n')}Not started</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle class="jnow" cx="9" cy="9" r="6" fill="none" stroke="#dc2f4f" stroke-width="3"/></svg>Current stage (blinking)</span><span>Bigger dot = bigger budget</span><span class="fnote">Line &amp; blinking ring = tower signal: ${sg('#16a361')}smooth ${sg('#e7a712')}slow ${sg('#dc2f4f')}stuck · ring on a part-done dot = that activity (green ≤6 days, yellow 7–13, red 14+ days since last mark) · double-click a line to zoom, again to restore</span></div>`;
+}// ---- activity signals: smooth / slow / stuck, in railway-signal colours
 const SIG = {G:{c:'#16a361', t:'Smooth'}, Y:{c:'#e7a712', t:'Slow'}, R:{c:'#dc2f4f', t:'Stuck'}};
 const acDays = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if (!m) return null; const a = new Date(+m[1], +m[2] - 1, +m[3]), n = new Date(); n.setHours(0, 0, 0, 0); return Math.max(0, Math.round((n - a) / 864e5)); };
 const acElapsed = month => { const y = +month.slice(0, 4), m = +month.slice(5, 7) - 1, a = new Date(y, m, 1), b = new Date(y, m + 1, 1); return Math.max(0, Math.min(1, (new Date() - a) / (b - a))); };
@@ -1727,10 +1726,9 @@ function journeyCard(list, big, key) {
   list = list.slice().sort((x, y) => x.month.localeCompare(y.month) || x.seq - y.seq);
   const o = big ? {W:980, per:10, xl:76, xr:896, rg:112, top:50, bot:74, r0:5, r1:6, big:true} : {W:470, per:Math.min(16, Math.max(9, Math.ceil(list.length / 3))), xl:42, xr:424, rg:58, top:26, bot:34, r0:3.5, r1:3.5, big:false};
   const J = journeySvg(list, o), a = acAgg(list), ac = acActual(list);
-  const head = `<div class="jhd"><b>${key ? esc(towLabel(key)) : 'Progress line'}</b><span>${J.n} activities · <b style="color:${C_ACH}">${J.done}</b> done · ${J.started} in progress · ${J.n - J.done - J.started} not started</span></div>`;
-  const sg = listSig(list), sig = `<div class="jsig">${lamp(sg.k, 13)}<span><b style="color:${SIG[sg.k].c}">${SIG[sg.k].t}</b> · ${esc(sg.why)}</span></div>`;
+  const sg0 = listSig(list), head = `<div class="jhd"><b style="display:flex;gap:7px;align-items:center" data-tip="${esc(SIG[sg0.k].t + ' — ' + sg0.why)}">${lamp(sg0.k, 11)}${key ? esc(towLabel(key)) : 'Progress line'}</b><span>${J.n} activities · <b style="color:${C_ACH}">${J.done}</b> done · ${J.started} in progress · ${J.n - J.done - J.started} not started</span></div>`;
   const now = J.cur ? `<div class="jnowtx"><b>Now:</b> ${esc(jClip(jTxt(J.cur), big ? 120 : 60))}${J.cur.grp ? ' <span class="fnote">(' + esc(String(J.cur.grp).split(' › ')[0]) + ')</span>' : ''}</div>` : `<div class="jnowtx"><b style="color:var(--grn)">All activities are done.</b></div>`;
-  return `<div class="jcard${big ? '' : ' sm clk'}"${big ? '' : ` data-cdp="T|${esc(key)}" title="Open this tower"`}>${head}${sig}${J.svg}${big ? '' : now}${jBars(a, ac)}</div>`;
+  return `<div class="jcard${big ? '' : ' sm clk'}"${big ? '' : ` data-cdp="T|${esc(key)}" title="Open this tower"`}>${head}${J.svg}${big ? '' : now}${jBars(a, ac)}</div>`;
 }
 function cdWork() {
   const sc = cdScope();
@@ -1761,7 +1759,6 @@ function cdWork() {
     });
     h += `<div class="tc" style="grid-template-columns:1.1fr 1fr;margin-bottom:12px"><div>${left}</div><div>${wkHtml}</div></div>`;
   }
-  h += sigBoard(list);
   // towers where the actual cost is ahead of the work done
   const tg = {}; list.forEach(a => { const k = a.project + '|' + a.building; (tg[k] = tg[k] || []).push(a); });
   const lines = Object.keys(tg).map(k => { const A = acActual(tg[k]); return A && A.gap > 1 ? {k, A, a:tg[k][0]} : null; }).filter(Boolean).sort((x, y) => y.A.gap - x.A.gap).slice(0, 8);
@@ -1770,7 +1767,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 8 Dec (2) · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 8 Dec (3) · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
