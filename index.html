@@ -74,6 +74,11 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .jgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.jwk{max-width:560px}@media(max-width:900px){.jgrid{grid-template-columns:1fr}}
 .jcard{border:1px solid #cfe3fb;border-radius:12px;padding:12px 14px;background:linear-gradient(180deg,#fff 0%,#f6faff 100%)}.jcard.clk{cursor:pointer}.jcard.clk:hover{box-shadow:0 0 0 2px rgba(0,180,255,.25)}
 .jhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}.jhd b{font-size:14px}.jhd span{font-size:11.5px;color:var(--mut)}
+.jsig{display:flex;gap:8px;align-items:center;font-size:12px;margin:2px 0 6px}.sgd{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.sgrow{display:flex;gap:26px;flex-wrap:wrap}.sgt{display:flex;gap:10px;align-items:center}.sgn{font-size:26px;font-weight:700;line-height:1}.sgn span{font-size:13px;font-weight:600;color:var(--mut)}
+.sgl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.sgc{display:flex;gap:8px;align-items:center;border:1px solid var(--bd);border-radius:10px;padding:6px 10px;font-size:12.5px}
+.acfilt{position:sticky;top:0;z-index:20;background:#fff;padding:8px 0;border-bottom:1px solid var(--bd)}
+.jcard{-webkit-user-select:none;user-select:none}.jcard svg{cursor:zoom-in}.jcard.jfull{position:fixed;inset:10px;z-index:90;overflow:auto;background:#fff;box-shadow:0 0 0 100vmax rgba(15,23,42,.55);padding:18px 24px}.jcard.jfull svg{cursor:zoom-out}.jcard.jfull.sm{cursor:default}
 .jnow{transform-box:fill-box;transform-origin:center;animation:jblink 1.1s ease-in-out infinite}
 @keyframes jblink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.12;transform:scale(1.55)}}
 @media(prefers-reduced-motion:reduce){.jnow{animation:none;opacity:1}}
@@ -359,7 +364,7 @@ function renderQ(q) {
     if (isOpen) h += `<tr class="sub"><td colspan="7">${buildingTable(q, P, cols, entry)}</td></tr>`;
   });
   h += `</tbody><tfoot><tr><td>Total</td><td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '—'}</td><td>${t.has ? pfmt(pct(t.ach, t.plan)) : '—'}</td><td>${t.has ? inr(Math.abs(t.plan - t.ach)) : '—'}</td><td></td><td></td></tr></tfoot></table></div>`;
-  h += towerSection(q, cols);
+  if (!isCeoR()) h += towerSection(q, cols);
   return h;
 }
 
@@ -417,7 +422,16 @@ function renderFY(qs) {
     });
     T = agg([T, fy]);
     const pace = paceOf(fy);
-    body += `<tr><td style="font-weight:700;color:var(--acc2);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;font-size:15px">${esc(n)}</td>${cells}<td>${inr(fy.plan)}</td><td>${fy.has ? inr(fy.ach) : '—'}</td><td class="${cls(pace)}">${fy.has ? pfmt(pct(fy.ach, fy.plan)) : '—'}</td></tr>`;
+    const isOpen = !!open[curQ + '|' + n];
+    body += `<tr class="pj${isOpen ? ' open' : ''}" data-p="${esc(n)}"><td><span class="car">▸</span>${esc(n)}</td>${cells}<td>${inr(fy.plan)}</td><td>${fy.has ? inr(fy.ach) : '—'}</td><td class="${cls(pace)}">${fy.has ? pfmt(pct(fy.ach, fy.plan)) : '—'}</td></tr>`;
+    if (isOpen) {
+      const bn = []; qs.forEach(q => { const P = QMAP[q].pi[n]; if (P) P.buildings.forEach(B => { if (bn.indexOf(B.name) < 0) bn.push(B.name); }); });
+      bn.forEach(b => {
+        let f2 = {plan:0, ach:0, has:false, rep:0}, c2 = '';
+        qs.forEach(q => { const P = QMAP[q].pi[n], B = P && P.bi[b]; if (!B) { c2 += '<td class="mut">—</td><td class="mut">—</td>'; return; } const t = bTot(B); f2 = agg([f2, t]); c2 += `<td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '<span class="mut">—</span>'}</td>`; });
+        body += `<tr style="background:#fafbfd"><td style="padding-left:30px">${b === 'ALL' ? '<span class="mut">' + esc(tname(b)) + '</span>' : esc(towLabel(b))}</td>${c2}<td>${inr(f2.plan)}</td><td>${f2.has ? inr(f2.ach) : '—'}</td><td class="${cls(paceOf(f2))}">${f2.has ? pfmt(pct(f2.ach, f2.plan)) : '—'}</td></tr>`;
+      });
+    }
   });
   let foot = '';
   qs.forEach(q => { const t = qTot(q); foot += `<td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '—'}</td>`; });
@@ -425,8 +439,8 @@ function renderFY(qs) {
   let h = `<div class="qnote"><b>Full year to date</b> — adds up every signed quarter. Achieved for a quarter that has not been entered yet shows “—” and is not counted as zero.</div>`;
   h += kpis(T, `<div class="kc"><div class="kl">Quarters signed</div><div class="kv">${qs.length}</div><div class="ks">${qs.join(' · ')}</div></div>`);
   h += curveBox();
-  h += `<div class="stitle">Project × quarter</div><div class="box scroll"><table><thead><tr><th>Project</th>${qs.map(q => `<th>${q} plan</th><th>${q} achieved</th>`).join('')}<th>FY plan</th><th>FY achieved</th><th>% of plan</th></tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total</td>${foot}<td>${inr(T.plan)}</td><td>${T.has ? inr(T.ach) : '—'}</td><td>${T.has ? pfmt(pct(T.ach, T.plan)) : '—'}</td></tr></tfoot></table></div>`;
-  h += fyTowers(qs);
+  h += `<div class="stitle">Project × quarter <span class="fnote">Click a project to see its towers</span></div><div class="box scroll"><table><thead><tr><th>Project</th>${qs.map(q => `<th>${q} plan</th><th>${q} achieved</th>`).join('')}<th>FY plan</th><th>FY achieved</th><th>% of plan</th></tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total</td>${foot}<td>${inr(T.plan)}</td><td>${T.has ? inr(T.ach) : '—'}</td><td>${T.has ? pfmt(pct(T.ach, T.plan)) : '—'}</td></tr></tfoot></table></div>`;
+  if (!isCeoR()) h += fyTowers(qs);
   return h;
 }
 
@@ -1335,6 +1349,16 @@ $('app').addEventListener('change', e => {
   else if (t.id === 'cdFc') { cd.fc = t.checked; cdRefresh(); }
 });
 $('app').addEventListener('input', e => { if (e.target.id === 'cdPace') { cd.pace = +e.target.value; cdPartial(); const rb = document.querySelector('[data-cdreset]'); if (rb) rb.style.visibility = 'visible'; } });
+// double-click a progress line to zoom it, double-click again (or Esc) to restore
+let jClk = null;
+document.addEventListener('click', e => {
+  const sv = e.target.closest ? e.target.closest('.jcard svg') : null; if (!sv) return;
+  const card = sv.closest('.jcard'); if (!card.classList.contains('sm')) return;
+  e.stopPropagation(); clearTimeout(jClk); if (card.classList.contains('jfull')) return;
+  jClk = setTimeout(() => { const hd = card.querySelector('.jhd'); if (hd && document.body.contains(card)) hd.click(); }, 260);
+}, true);
+document.addEventListener('dblclick', e => { const sv = e.target.closest ? e.target.closest('.jcard svg') : null; if (!sv) return; clearTimeout(jClk); const c = sv.closest('.jcard'); c.classList.toggle('jfull'); document.body.style.overflow = document.querySelector('.jcard.jfull') ? 'hidden' : ''; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.jcard.jfull').forEach(c => c.classList.remove('jfull')); document.body.style.overflow = ''; } });
 // hover tooltip
 document.addEventListener('mouseover', e => { const t = e.target.closest ? e.target.closest('[data-tip]') : null, tp = $('tip'); if (!t) { tp.style.display = 'none'; return; } tp.innerHTML = esc(t.dataset.tip).replace(/\n/g, '<br>'); tp.style.display = 'block'; });
 document.addEventListener('mousemove', e => { const tp = $('tip'); if (tp.style.display !== 'block') return; const w = tp.offsetWidth; tp.style.left = Math.min(e.clientX + 14, window.innerWidth - w - 8) + 'px'; tp.style.top = (e.clientY + 16) + 'px'; });
@@ -1476,7 +1500,7 @@ function renderActivities() {
   if (acProj && sites.indexOf(acProj) < 0) acProj = null;
   const towers = acProj ? allTowers.filter(t => t.p === acProj) : allTowers; if (!acTow || !towers.some(t => t.k === acTow)) acTow = towers[0].k;
   const all = ACTS.filter(a => a.month === acMonth && (!acProj || a.project === acProj)), T = acAgg(all), AC = acActual(all);
-  h += `<div class="cdbar"><label class="fnote">Month <select id="acMonth" class="fysel">${months.map(m => `<option value="${m}"${m === acMonth ? ' selected' : ''}>${esc(mlabel(m))}</option>`).join('')}</select></label><label class="fnote">Site <select id="acProj" class="fysel"><option value="">All sites</option>${sites.map(n => `<option${n === acProj ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="fnote">Tower <select id="acTowSel" class="fysel">${towers.map(t => `<option value="${esc(t.k)}"${t.k === acTow ? ' selected' : ''}>${esc((acProj ? '' : t.p + ' · ') + towLabel(t.b))}</option>`).join('')}</select></label></div>`;
+  h += `<div class="cdbar acfilt"><label class="fnote">Month <select id="acMonth" class="fysel">${months.map(m => `<option value="${m}"${m === acMonth ? ' selected' : ''}>${esc(mlabel(m))}</option>`).join('')}</select></label><label class="fnote">Site <select id="acProj" class="fysel"><option value="">All sites</option>${sites.map(n => `<option${n === acProj ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="fnote">Tower <select id="acTowSel" class="fysel">${towers.map(t => `<option value="${esc(t.k)}"${t.k === acTow ? ' selected' : ''}>${esc((acProj ? '' : t.p + ' · ') + towLabel(t.b))}</option>`).join('')}</select></label></div>`;
   if (adm) h += acImportBox();
   const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
   h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr2(T.budget), T.n + ' activities in ' + mlabel(acMonth))}${tile('Cost consumed (work done)', cr2(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target', C_ACH)}${tile('Activities', T.done + ' done', T.started + ' in progress · ' + (T.n - T.done - T.started) + ' not started')}${tile('Actual cost vs work', AC ? cr2(Math.abs(AC.gap)) : '—', AC ? (AC.gap > 0 ? 'actual spend ahead of work (' + AC.n + ' towers with PM cost)' : 'actual spend within work done') : 'PM has not entered tower cost', AC ? (AC.gap > 0 ? 'var(--red)' : 'var(--grn)') : '')}</div>`;
@@ -1493,6 +1517,8 @@ function renderActivities() {
     });
   });
   h += '</tbody></table></div>';
+  h += sigBoard(all);
+  { const tl = towers.find(t => t.k === acTow); if (tl) h += `<div style="height:22px"></div><div class="stitle">Progress line <span class="fnote">${esc(tl.p)} · ${esc(towLabel(tl.b))} · Start → Complete · double-click to zoom</span></div><div class="box pad">${journeyLegend()}${journeyCard(tl.list, true, null)}</div>`; }
   // activity lines of the chosen tower, laid out like the Plan vs Achievement sheet
   const sel = towers.find(t => t.k === acTow), st = acAgg(sel.list);
   const nosOf = a => { const m = /(\d+(?:\.\d+)?)\s*nos/i.exec(String(a.planned || '')); return m ? +m[1] : null; };
@@ -1631,10 +1657,10 @@ function journeySvg(list, o) {
   s += `<circle cx="${last.x1}" cy="${last.y}" r="${o.big ? 9 : 7}" fill="${allDone ? NEON : '#fff'}" stroke="${NAXIS}" stroke-width="2.5"/>` + (allDone ? `<text x="${last.x1}" y="${last.y + 4}" text-anchor="middle" font-size="${o.big ? 12 : 9}" font-weight="700" fill="#fff">✓</text>` : '') + `<text x="${Math.min(W - 30, Math.max(30, last.x1))}" y="${last.y + (o.big ? 28 : 20)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${NAXIS}" letter-spacing=".06em">COMPLETE</text>`;
   list.forEach((a, i) => {
     const p = G.pts[i], r = rd(a), x = cr[i], pc = Math.round(x * 100);
-    const fill = x >= 1 ? NEON : x > 0 ? `url(#jh${u})` : '#fff', stroke = x > 0 ? NEON : '#8f9bb8';
+    const sg = actSig(a), fill = x >= 1 ? NEON : x > 0 ? `url(#jh${u})` : '#fff', stroke = x >= 1 ? NEON : x > 0 ? SIG[sg.k].c : '#8f9bb8';
     if (i === c) s += `<circle class="jnow" cx="${p.x}" cy="${p.y}" r="${r + 5}" fill="none" stroke="#ff7a00" stroke-width="3.5"/>`;
-    s += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
-    s += `<circle cx="${p.x}" cy="${p.y}" r="${r + 6}" fill="transparent" data-tip="${esc(jTxt(a) + '\n' + (a.grp || '') + '\nBudget ' + inr(a.budget) + '\n' + (pc >= 100 ? 'Done' : pc > 0 ? pc + '% complete' : 'Not started') + (a.statusOn && pc > 0 ? ' · marked ' + dshort(a.statusOn) : '') + '\nCost consumed ' + inr(a.budget * x) + (i === c ? '\n▶ Current stage' : ''))}"/>`;
+    s += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${x > 0 && x < 1 ? 3.2 : 2.2}"/>`;
+    s += `<circle cx="${p.x}" cy="${p.y}" r="${r + 6}" fill="transparent" data-tip="${esc(jTxt(a) + '\n' + (a.grp || '') + '\nBudget ' + inr(a.budget) + '\n' + (pc >= 100 ? 'Done' : pc > 0 ? pc + '% complete' : 'Not started') + (a.statusOn && pc > 0 ? ' · marked ' + dshort(a.statusOn) : '') + (pc > 0 && pc < 100 ? '\nSignal: ' + SIG[sg.k].t + (sg.days !== null ? ' · last marked ' + sg.days + ' day' + (sg.days === 1 ? '' : 's') + ' ago' : '') : '') + '\nCost consumed ' + inr(a.budget * x) + (i === c ? '\n▶ Current stage' : ''))}"/>`;
   });
   if (o.big && c < n) {
     const p = G.pts[c], tx = 'NOW · ' + jClip(jTxt(list[c]), 44) + (cr[c] > 0 ? ' · ' + Math.round(cr[c] * 100) + '%' : ''), wd = tx.length * 6.3 + 18, px = Math.min(W - wd - 6, Math.max(6, p.x - wd / 2)), py = p.y + o.r0 + o.r1 + (c < 2 ? 30 : 14);
@@ -1653,15 +1679,58 @@ function jBars(a, ac) {
 }
 function journeyLegend() {
   const dot = (f, st) => `<svg width="16" height="16" viewBox="0 0 16 16"><defs><linearGradient id="jl${st}" x1="0" x2="1"><stop offset="50%" stop-color="${NEON}"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs><circle cx="8" cy="8" r="6" fill="${f}" stroke="${f === '#fff' ? '#8f9bb8' : NEON}" stroke-width="2"/></svg>`;
-  return `<div class="jlg"><span>${dot(NEON, 'd')}Done</span><span>${dot('url(#jlh)', 'h')}Part done</span><span>${dot('#fff', 'n')}Not started</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle class="jnow" cx="9" cy="9" r="6" fill="none" stroke="#ff7a00" stroke-width="3"/></svg>Current stage (blinking)</span><span>Bigger dot = bigger budget</span></div>`;
+  return `<div class="jlg"><span>${dot(NEON, 'd')}Done</span><span>${dot('url(#jlh)', 'h')}Part done</span><span>${dot('#fff', 'n')}Not started</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle class="jnow" cx="9" cy="9" r="6" fill="none" stroke="#ff7a00" stroke-width="3"/></svg>Current stage (blinking)</span><span>Bigger dot = bigger budget</span><span><i class="sgd" style="background:#16a361"></i>Smooth</span><span><i class="sgd" style="background:#e7a712"></i>Slow (7–13 days idle)</span><span><i class="sgd" style="background:#dc2f4f"></i>Stuck (14+ days idle)</span><span class="fnote">Double-click a line to zoom · double-click again to restore</span></div>`;
+}
+// ---- activity signals: smooth / slow / stuck, in railway-signal colours
+const SIG = {G:{c:'#16a361', t:'Smooth'}, Y:{c:'#e7a712', t:'Slow'}, R:{c:'#dc2f4f', t:'Stuck'}};
+const acDays = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if (!m) return null; const a = new Date(+m[1], +m[2] - 1, +m[3]), n = new Date(); n.setHours(0, 0, 0, 0); return Math.max(0, Math.round((n - a) / 864e5)); };
+const acElapsed = month => { const y = +month.slice(0, 4), m = +month.slice(5, 7) - 1, a = new Date(y, m, 1), b = new Date(y, m + 1, 1); return Math.max(0, Math.min(1, (new Date() - a) / (b - a))); };
+function actSig(a) {          // one activity: in progress and moving = smooth, 7-13 idle days = slow, 14+ = stuck
+  const c = acCredit(acSt(a)); if (c >= 1) return {k:'D', c, days:null}; if (c <= 0) return {k:'N', c, days:null};
+  const d = acDays(a.statusOn); return {k:d === null || d < 7 ? 'G' : d < 14 ? 'Y' : 'R', c, days:d};
+}
+function listSig(list) {      // a tower / project: work done against the share of the month already gone, plus how recently anything moved
+  const t = acAgg(list), act = t.budget ? t.earned / t.budget : 0; let wx = 0, wb = 0, nS = 0, nL = 0, last = null;
+  list.forEach(a => { wx += acElapsed(a.month) * a.budget; wb += a.budget; const g = actSig(a); if (g.k === 'R') nS++; else if (g.k === 'Y') nL++; if (acCredit(acSt(a)) > 0) { const d = acDays(a.statusOn); if (d !== null && (last === null || d < last)) last = d; } });
+  const exp = wb ? wx / wb : 0, ratio = exp > 0.05 ? act / exp : 1, txt = `Work done ${(act * 100).toFixed(0)}% vs ${(exp * 100).toFixed(0)}% of the month gone`;
+  let k = 'G', why = exp > 0.05 ? txt : 'Month not started yet';
+  if (act >= 0.999) why = 'All work done';
+  else if (exp > 0.1 && ratio < 0.6) { k = 'R'; why = txt; }
+  else if (exp > 0.1 && last !== null && last >= 14) { k = 'R'; why = 'Nothing marked for ' + last + ' days'; }
+  else if (ratio < 0.9) { k = 'Y'; why = txt; }
+  else if (nS > 0) { k = 'Y'; why = nS + ' in-progress ' + (nS === 1 ? 'activity' : 'activities') + ' idle for 14+ days'; }
+  else if (exp > 0.1 && last !== null && last >= 7) { k = 'Y'; why = 'Last update ' + last + ' days ago'; }
+  return {k, why, act, exp, last, nS, nL};
+}
+function lamp(k, w) {
+  w = w || 14; const on = (x, c) => k === x ? c : '#3a3f4e';
+  return `<svg width="${w}" height="${(w * 2.75).toFixed(0)}" viewBox="0 0 16 44" style="flex:none" aria-label="${esc(SIG[k] ? SIG[k].t : '')}"><rect x="1" y="1" width="14" height="42" rx="7" fill="#1f2535"/><circle cx="8" cy="9.5" r="4.6" fill="${on('R', '#ff3b5c')}"/><circle cx="8" cy="22" r="4.6" fill="${on('Y', '#ffc21a')}"/><circle cx="8" cy="34.5" r="4.6" fill="${on('G', '#22d17b')}"/></svg>`;
+}
+function sigBoard(list) {
+  const cnt = {G:0, Y:0, R:0, D:0, N:0}, bad = [];
+  list.forEach(a => { const g = actSig(a); cnt[g.k]++; if (g.k === 'R' || g.k === 'Y') bad.push({a, g}); });
+  const tile = (k, n, sub) => `<div class="sgt">${lamp(k, 22)}<div><div class="sgn" style="color:${SIG[k].c}">${n} <span>${SIG[k].t}</span></div><div class="fnote">${sub}</div></div></div>`;
+  let h = `<div style="height:22px"></div><div class="stitle">Activity signals <span class="fnote">Is work moving? Smooth = marked within 7 days · Slow = 7–13 days idle · Stuck = 14+ days idle (activities in progress)</span></div><div class="box pad"><div class="sgrow">${tile('G', cnt.G, 'in progress and moving')}${tile('Y', cnt.Y, 'slowing down')}${tile('R', cnt.R, 'not moved for 2+ weeks')}<div class="sgt"><div><div class="sgn" style="color:var(--mut)">${cnt.D} <span>done</span></div><div class="fnote">${cnt.N} not started yet</div></div></div></div>`;
+  const tw = {}; list.forEach(a => { const k = a.project + '|' + a.building; (tw[k] = tw[k] || []).push(a); });
+  const tk = Object.keys(tw);
+  if (tk.length > 1) {
+    const rows = tk.map(k => ({k, g:listSig(tw[k]), a:tw[k][0]})).sort((x, y) => 'RYG'.indexOf(x.g.k) - 'RYG'.indexOf(y.g.k));
+    h += `<div class="fnote" style="margin:12px 0 6px">Towers by signal — worst first</div><div class="sgl">${rows.map(r => `<div class="sgc">${lamp(r.g.k, 12)}<div><b>${esc(r.a.project)} · ${esc(towLabel(r.a.building))}</b><div class="fnote">${esc(r.g.why)}</div></div></div>`).join('')}</div>`;
+  }
+  if (bad.length) {
+    bad.sort((x, y) => ('RY'.indexOf(x.g.k) - 'RY'.indexOf(y.g.k)) || (y.a.budget - x.a.budget));
+    h += `<div class="fnote" style="margin:12px 0 4px">Activities that need a push — stuck first, then slow</div><table><thead><tr><th style="text-align:left">Signal</th><th style="text-align:left">Activity</th><th style="text-align:left">Tower</th><th>Done</th><th>Idle days</th><th>Budget</th></tr></thead><tbody>${bad.slice(0, 12).map(x => `<tr><td style="text-align:left">${lamp(x.g.k, 10)}</td><td style="text-align:left">${esc(jClip(jTxt(x.a), 56))}</td><td style="text-align:left">${esc(x.a.project)} · ${esc(towLabel(x.a.building))}</td><td>${Math.round(x.g.c * 100)}%</td><td style="color:${SIG[x.g.k].c};font-weight:700">${x.g.days}</td><td>${inr(x.a.budget)}</td></tr>`).join('')}</tbody></table>${bad.length > 12 ? `<div class="fnote" style="margin-top:4px">${bad.length - 12} more not shown</div>` : ''}`;
+  } else if (cnt.G + cnt.Y + cnt.R) h += '<div class="fnote" style="margin-top:10px"><b style="color:var(--grn)">No stuck or slow activities.</b></div>';
+  return h + '</div>';
 }
 function journeyCard(list, big, key) {
   list = list.slice().sort((x, y) => x.month.localeCompare(y.month) || x.seq - y.seq);
   const o = big ? {W:980, per:10, xl:76, xr:896, rg:112, top:50, bot:74, r0:5, r1:6, big:true} : {W:470, per:Math.min(16, Math.max(9, Math.ceil(list.length / 3))), xl:42, xr:424, rg:58, top:26, bot:34, r0:3.5, r1:3.5, big:false};
   const J = journeySvg(list, o), a = acAgg(list), ac = acActual(list);
   const head = `<div class="jhd"><b>${key ? esc(towLabel(key)) : 'Progress line'}</b><span>${J.n} activities · <b style="color:${C_ACH}">${J.done}</b> done · ${J.started} in progress · ${J.n - J.done - J.started} not started</span></div>`;
+  const sg = listSig(list), sig = `<div class="jsig">${lamp(sg.k, 13)}<span><b style="color:${SIG[sg.k].c}">${SIG[sg.k].t}</b> · ${esc(sg.why)}</span></div>`;
   const now = J.cur ? `<div class="jnowtx"><b>Now:</b> ${esc(jClip(jTxt(J.cur), big ? 120 : 60))}${J.cur.grp ? ' <span class="fnote">(' + esc(String(J.cur.grp).split(' › ')[0]) + ')</span>' : ''}</div>` : `<div class="jnowtx"><b style="color:var(--grn)">All activities are done.</b></div>`;
-  return `<div class="jcard${big ? '' : ' sm clk'}"${big ? '' : ` data-cdp="T|${esc(key)}" title="Open this tower"`}>${head}${J.svg}${big ? '' : now}${jBars(a, ac)}</div>`;
+  return `<div class="jcard${big ? '' : ' sm clk'}"${big ? '' : ` data-cdp="T|${esc(key)}" title="Open this tower"`}>${head}${sig}${J.svg}${big ? '' : now}${jBars(a, ac)}</div>`;
 }
 function cdWork() {
   const sc = cdScope();
@@ -1692,6 +1761,7 @@ function cdWork() {
     });
     h += `<div class="tc" style="grid-template-columns:1.1fr 1fr;margin-bottom:12px"><div>${left}</div><div>${wkHtml}</div></div>`;
   }
+  h += sigBoard(list);
   // towers where the actual cost is ahead of the work done
   const tg = {}; list.forEach(a => { const k = a.project + '|' + a.building; (tg[k] = tg[k] || []).push(a); });
   const lines = Object.keys(tg).map(k => { const A = acActual(tg[k]); return A && A.gap > 1 ? {k, A, a:tg[k][0]} : null; }).filter(Boolean).sort((x, y) => y.A.gap - x.A.gap).slice(0, 8);
@@ -1700,7 +1770,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 8 Dec · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 8 Dec (2) · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
