@@ -1210,8 +1210,9 @@ function cdMonthBar() {
 }
 function cdControls() {
   const sc = cdScope(), seg = (k, v, t) => `<button class="${cd.level === v ? 'on' : ''}" data-cdl="${v}">${t}</button>`;
-  let h = `<div class="cdbar"><div class="seg">${seg('level', 'DEPT', 'Department')}<button class="${cd.level !== 'DEPT' ? 'on' : ''}" data-cdl="PROJECT">Project</button></div>`;
+  let h = `<div class="cdbar"><div class="seg">${seg('level', 'DEPT', 'Department')}${seg('level', 'PROJECT', 'Project')}${seg('level', 'TOWER', 'Tower')}</div>`;
   if (cd.level !== 'DEPT') h += `<select id="cdProj" class="fysel">${projNames().map(n => `<option${n === cd.project ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  if (cd.level === 'TOWER') h += `<select id="cdTow" class="fysel">${towersOf(cd.project).map(b => `<option value="${esc(b)}"${b === cd.tower ? ' selected' : ''}>${esc(towLabel(b))}</option>`).join('')}</select>`;
   h += `</div>${cdMonthBar()}`;
   return h;
 }
@@ -1346,6 +1347,7 @@ $('app').addEventListener('click', e => {
 $('app').addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'cdProj') { cd.project = t.value; cd.tower = null; cdRefresh(); }
+  else if (t.id === 'cdTow') { cd.tower = t.value; cdRefresh(); }
   else if (t.id === 'cdFc') { cd.fc = t.checked; cdRefresh(); }
 });
 $('app').addEventListener('input', e => { if (e.target.id === 'cdPace') { cd.pace = +e.target.value; cdPartial(); const rb = document.querySelector('[data-cdreset]'); if (rb) rb.style.visibility = 'visible'; } });
@@ -1497,12 +1499,12 @@ function renderActivities() {
   if (!ACTS.length) return h + (adm ? acImportBox() : '') + '<div class="msg">No activities yet.' + (adm ? ' Import your activity list above.' : ' Admin imports the activity list first.') + '</div>';
   if (!acMonth || months.indexOf(acMonth) < 0) { const ym = todayStr().slice(0, 7); acMonth = months.indexOf(ym) >= 0 ? ym : months[months.length - 1]; }
   const allTowers = acTowers(acMonth), sites = allTowers.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
-  if (acProj && sites.indexOf(acProj) < 0) acProj = null;
+  if (acLvl === 'DEPT') acProj = null; else if (!acProj || sites.indexOf(acProj) < 0) acProj = sites[0] || null;
   const towers = acProj ? allTowers.filter(t => t.p === acProj) : allTowers; if (!acTow || !towers.some(t => t.k === acTow)) acTow = towers[0].k;
-  const all = ACTS.filter(a => a.month === acMonth && (!acProj || a.project === acProj)), T = acAgg(all), AC = acActual(all);
-  const lvl = acProj ? 'PROJECT' : acLvl, hasM = acMonths(), qm = VQ().map(q => ({q:q.quarter, ms:QMAP[q.quarter].months})); { const ex = hasM.filter(m => !qm.some(x => x.ms.indexOf(m) >= 0)); if (ex.length) qm.push({q:'Other', ms:ex}); }
+  const all = ACTS.filter(a => a.month === acMonth && (!acProj || a.project === acProj) && (acLvl !== 'TOWER' || (a.project + '|' + a.building) === acTow)), T = acAgg(all), AC = acActual(all);
+  const lvl = acLvl, hasM = acMonths(), qm = VQ().map(q => ({q:q.quarter, ms:QMAP[q.quarter].months})); { const ex = hasM.filter(m => !qm.some(x => x.ms.indexOf(m) >= 0)); if (ex.length) qm.push({q:'Other', ms:ex}); }
   const mbtn = m => `<button class="mc2${m === acMonth ? ' on' : ''}${hasM.indexOf(m) < 0 ? ' off' : ''}" data-acm="${m}" title="${hasM.indexOf(m) < 0 ? 'No activity list for this month' : ''}">${MS(m)}</button>`;
-  h += `<div class="box pad neon acfilt"><div class="cdbar"><div class="seg"><button class="${lvl === 'DEPT' ? 'on' : ''}" data-acl="DEPT">Department</button><button class="${lvl === 'PROJECT' ? 'on' : ''}" data-acl="PROJECT">Project</button></div>${lvl === 'PROJECT' ? `<select id="acProj" class="fysel">${sites.map(n => `<option${n === acProj ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}<select id="acTowSel" class="fysel">${towers.map(t => `<option value="${esc(t.k)}"${t.k === acTow ? ' selected' : ''}>${esc((acProj ? '' : t.p + ' · ') + towLabel(t.b))}</option>`).join('')}</select></div><div class="mbar" style="margin-bottom:0">${qm.map(x => { const first = x.ms.find(m => hasM.indexOf(m) >= 0); return `<span class="mg"><button class="mq${x.ms.indexOf(acMonth) >= 0 ? ' on' : ''}${first ? '' : ' off'}" ${first ? `data-acm="${first}"` : ''}>${esc(x.q)}</button>${x.ms.map(mbtn).join('')}</span>`; }).join('')}</div></div><div style="height:12px"></div>`;
+  h += `<div class="box pad neon acfilt"><div class="cdbar"><div class="seg"><button class="${lvl === 'DEPT' ? 'on' : ''}" data-acl="DEPT">Department</button><button class="${lvl === 'PROJECT' ? 'on' : ''}" data-acl="PROJECT">Project</button><button class="${lvl === 'TOWER' ? 'on' : ''}" data-acl="TOWER">Tower</button></div>${lvl !== 'DEPT' ? `<select id="acProj" class="fysel">${sites.map(n => `<option${n === acProj ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}${lvl === 'TOWER' ? `<select id="acTowSel" class="fysel">${towers.map(t => `<option value="${esc(t.k)}"${t.k === acTow ? ' selected' : ''}>${esc(towLabel(t.b))}</option>`).join('')}</select>` : ''}</div><div class="mbar" style="margin-bottom:0">${qm.map(x => { const first = x.ms.find(m => hasM.indexOf(m) >= 0); return `<span class="mg"><button class="mq${x.ms.indexOf(acMonth) >= 0 ? ' on' : ''}${first ? '' : ' off'}" ${first ? `data-acm="${first}"` : ''}>${esc(x.q)}</button>${x.ms.map(mbtn).join('')}</span>`; }).join('')}</div></div><div style="height:12px"></div>`;
   if (adm) h += acImportBox();
   const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
   h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr2(T.budget), T.n + ' activities in ' + mlabel(acMonth))}${tile('Cost consumed (work done)', cr2(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target', C_ACH)}${tile('Activities', T.done + ' done', T.started + ' in progress · ' + (T.n - T.done - T.started) + ' not started')}${tile('Actual cost vs work', AC ? cr2(Math.abs(AC.gap)) : '—', AC ? (AC.gap > 0 ? 'actual spend ahead of work (' + AC.n + ' towers with PM cost)' : 'actual spend within work done') : 'PM has not entered tower cost', AC ? (AC.gap > 0 ? 'var(--red)' : 'var(--grn)') : '')}</div>`;
@@ -1583,9 +1585,9 @@ $('app').addEventListener('click', e => {
   if (st) { acSet(st.dataset.aid, {status:st.dataset.acs === 'none' ? '' : st.dataset.acs === 'started' ? '50' : '100'}); keepScroll(render); return; }
   const gp = e.target.closest('[data-acgrp]');
   if (gp) { e.preventDefault(); const sel = acTowers(acMonth).find(t => t.k === acTow); if (sel) sel.list.filter(a => a.grp === gp.dataset.acgrp).forEach(a => acSet(a.id, {status:'100'})); keepScroll(render); return; }
-  const al = e.target.closest('[data-acl]'); if (al && $('acBar')) { if (al.dataset.acl === 'DEPT') { acProj = null; acLvl = 'DEPT'; } else { acLvl = 'PROJECT'; const ss = acTowers(acMonth).map(t => t.p).filter((v, i, r) => r.indexOf(v) === i); acProj = acProj || ss[0] || null; } acTow = null; render(); return; }
+  const al = e.target.closest('[data-acl]'); if (al && $('acBar')) { acLvl = al.dataset.acl; if (acLvl === 'DEPT') acProj = null; else { const ss = acTowers(acMonth).map(t => t.p).filter((v, i, r) => r.indexOf(v) === i); acProj = acProj || ss[0] || null; } if (acLvl !== 'TOWER') acTow = null; render(); return; }
   const am = e.target.closest('[data-acm]'); if (am && $('acBar')) { acMonth = am.dataset.acm; acTow = null; render(); return; }
-  const tw = e.target.closest('[data-actow]'); if (tw) { acTow = tw.dataset.actow; render(); return; }
+  const tw = e.target.closest('[data-actow]'); if (tw) { acTow = tw.dataset.actow; acProj = acTow.split('|')[0]; acLvl = 'TOWER'; render(); return; }
   if (e.target.id === 'acSave') acSave();
   else if (e.target.id === 'acDisc') { acEdits = {}; keepScroll(render); }
   else if (e.target.id === 'acImpGo') acImport();
@@ -1771,7 +1773,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 8 Dec (4) · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 8 Dec (5) · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
