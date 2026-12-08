@@ -50,6 +50,7 @@ tbody tr:last-child td{border-bottom:0}
 tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);border-bottom:0}
 .pj{cursor:pointer}.pj:hover{background:rgba(201,122,10,.05)}
 .pj td:first-child{font-weight:700;font-family:'Barlow Condensed',sans-serif;font-size:15px;letter-spacing:1px;color:var(--acc2);text-transform:uppercase}
+.cpj{cursor:pointer}.cpj:hover,.cbr:hover{background:rgba(201,122,10,.05)}.cbr{cursor:pointer;background:#fafbfd}.cpj td:first-child{font-weight:700;font-family:'Barlow Condensed',sans-serif;font-size:15px;letter-spacing:1px;color:var(--acc2);text-transform:uppercase}.cpj.open .car{transform:rotate(90deg)}
 .car{display:inline-block;width:14px;color:var(--mut);transition:transform .15s}.open .car{transform:rotate(90deg)}
 .bar{position:relative;height:9px;background:#e7ebf3;border-radius:3px;min-width:120px}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--ach)}
@@ -84,8 +85,8 @@ tfoot td{background:var(--s2);font-weight:700;border-top:2px solid var(--bd);bor
 .acst button.on.n{background:#e7ebf3;color:var(--txt)}.acst button.on.s{background:var(--acc);color:#fff}.acst button.on.d{background:var(--grn);color:#fff}
 .acg td{background:#f0f3f9!important;font-weight:600;color:var(--acc2);font-size:12px}.acg a{color:var(--acc);font-weight:600;margin-left:12px;font-size:11px}
 .xl{border-collapse:collapse;width:100%;font-size:12.5px}.xl th,.xl td{border:1px solid #cdd5e3;padding:5px 8px}
-.xl thead th{text-align:center;font-weight:700;color:#1c2433;letter-spacing:0;text-transform:none;font-size:12.5px}.xl .xy{background:#fff200}.xl .xb{background:#8fb4e3}
-.xl .xg td{background:#fcd5b4;font-weight:700;color:#1c2433}.xl .xg a{margin-left:12px;font-weight:600;font-size:11px;color:var(--acc2)}
+.xl thead th{text-align:center;font-weight:700;color:#1c2433;letter-spacing:0;text-transform:none;font-size:12.5px}.xl .xy{background:#f1f4f9}.xl .xb{background:#e4e9f2}
+.xl .xg td{background:#f6f2ea;font-weight:700;color:#1c2433}.xl .xg a{margin-left:12px;font-weight:600;font-size:11px;color:var(--acc2)}
 .xl td.xa{text-align:center;vertical-align:middle;background:#fff;min-width:200px;white-space:normal}.xl td.xn{text-align:center;vertical-align:middle;font-variant-numeric:tabular-nums}
 .xl td.xs{text-align:left}.xl td.xp{text-align:center}.xl td.xw{text-align:right;font-variant-numeric:tabular-nums}.xl tfoot td{background:#f2f5fb;font-weight:700}
 .xl .acst button{padding:3px 7px}
@@ -1194,9 +1195,8 @@ function cdMonthBar() {
 }
 function cdControls() {
   const sc = cdScope(), seg = (k, v, t) => `<button class="${cd.level === v ? 'on' : ''}" data-cdl="${v}">${t}</button>`;
-  let h = `<div class="cdbar"><div class="seg">${seg('level', 'DEPT', 'Department')}${seg('level', 'PROJECT', 'Project')}${seg('level', 'TOWER', 'Tower')}</div>`;
+  let h = `<div class="cdbar"><div class="seg">${seg('level', 'DEPT', 'Department')}<button class="${cd.level !== 'DEPT' ? 'on' : ''}" data-cdl="PROJECT">Project</button></div>`;
   if (cd.level !== 'DEPT') h += `<select id="cdProj" class="fysel">${projNames().map(n => `<option${n === cd.project ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-  if (cd.level === 'TOWER') h += `<select id="cdTow" class="fysel">${towersOf(cd.project).map(b => `<option value="${esc(b)}"${b === cd.tower ? ' selected' : ''}>${esc(towLabel(b))}</option>`).join('')}</select>`;
   h += `</div>${cdMonthBar()}`;
   return h;
 }
@@ -1254,6 +1254,19 @@ function challengeStats() {
   }));
   return g;
 }
+function cdProjTable() {
+  const sel = cd.sel || fyMonths(), open = cd.open = cd.open || {};
+  const fig = (p, b) => { const t = cdTotals(cdModel(monthSeries(p, b), null).rows.filter(r => sel.indexOf(r.m) >= 0)); const pace = t.any && t.repPlan > 0 ? t.ach / t.repPlan * 100 : null; return {t, pace}; };
+  const cells = (f, nameCell, attrs, cl) => { const t = f.t, has = t.any; return `<tr class="${cl}" ${attrs}>${nameCell}<td>${inr(t.plan)}</td><td>${has ? inr(t.ach) : '<span class="mut">—</span>'}</td><td class="${cls(f.pace)}">${has && t.plan > 0 ? pfmt(t.ach / t.plan * 100) : '—'}</td><td>${has ? `<span class="${t.plan - t.ach > 0 ? 'bad' : 'good'}">${inr(Math.abs(t.plan - t.ach))}</span>` : '<span class="mut">—</span>'}</td><td style="text-align:left"><div class="bar"><i style="width:${Math.min(100, t.plan ? t.ach / t.plan * 100 : 0)}%;background:${barCol(f.pace)}"></i>${has && t.repPlan < t.plan - 1 ? `<u style="left:${Math.min(100, t.repPlan / t.plan * 100)}%" title="Plan for the periods reported"></u>` : ''}</div></td><td class="${cls(f.pace)}">${statusTxt(f.pace)}</td></tr>`; };
+  let h = `<div style="height:22px"></div><div class="stitle">Project-wise <span class="fnote">Click a project to see its buildings · click a building to open it · bar colour: green ≥${GOOD_PCT}%, amber ≥${WARN_PCT}%, red below · months as selected above</span></div><div class="box scroll"><table><thead><tr><th>Project</th><th>Planned</th><th>Achieved</th><th>% of plan</th><th>Gap</th><th style="text-align:left">Progress</th><th>Status</th></tr></thead><tbody>`;
+  let TP = 0, TA = 0, TR = 0, any = false;
+  projNames().forEach(pn => {
+    const f = fig(pn, null), isOpen = !!open[pn]; TP += f.t.plan; TA += f.t.ach; TR += f.t.repPlan; any = any || f.t.any;
+    h += cells(f, `<td><span class="car">▸</span>${esc(pn)}</td>`, `data-cdx="${esc(pn)}"`, 'cpj' + (isOpen ? ' open' : ''));
+    if (isOpen) towersOf(pn).forEach(b => { h += cells(fig(pn, b), `<td style="padding-left:34px">${esc(towLabel(b))}</td>`, `data-cdtp="${esc(pn)}|${esc(b)}"`, 'cbr'); });
+  });
+  return h + `</tbody><tfoot><tr><td>Total</td><td>${inr(TP)}</td><td>${any ? inr(TA) : '—'}</td><td>${any && TP > 0 ? pfmt(TA / TP * 100) : '—'}</td><td>${any ? inr(Math.abs(TP - TA)) : '—'}</td><td></td><td></td></tr></tfoot></table></div>`;
+}
 function cdChallenges() {
   const g = challengeStats(), keys = Object.keys(g), byAmt = cd.rs === 'a', val = k => byAmt ? g[k].amt : g[k].n;
   keys.sort((a, b) => (a === NOREASON) - (b === NOREASON) || val(b) - val(a));
@@ -1285,7 +1298,7 @@ function cdInner() {
   const M = cdModel(monthSeries(cdScope().pf, cdScope().tw), cd.pace), rows = cdRows(M);
   return `<div id="cdKpi">${cdKpi(M, rows)}</div>` + cdMain(M, rows)
     + `<div style="height:22px"></div><div class="tc" style="grid-template-columns:1.15fr 1fr"><div><div class="stitle">Progress trend <span class="fnote">Achieved as % of plan · dashed = forecast</span></div><div class="box pad">${chartTrend(rows, M, cd.fc)}</div></div><div>${cdRank(M)}</div></div>`
-    + cdWork() + cdChallenges();
+    + cdProjTable() + cdWork() + cdChallenges();
 }
 function renderCeoDash() {
   const A = rvAnalyse();
@@ -1301,9 +1314,11 @@ function cdToggleMonth(m) { const all = fyMonths(); let s = cd.sel ? cd.sel.slic
 $('app').addEventListener('click', e => {
   const go = e.target.closest('[data-cdgo]');
   if (go) { cd.level = 'PROJECT'; cd.project = go.dataset.cdgo; cd.tower = null; cdRefresh(); const r = $('cdRoot'); if (r) r.scrollIntoView({behavior:'smooth'}); return; }
-  const b = e.target.closest('[data-cdl],[data-cdv],[data-cdq],[data-cdm],[data-cdp],[data-cdr],[data-cdrs],[data-cdreset]'); if (!b || !$('cdRoot')) return;
+  const b = e.target.closest('[data-cdl],[data-cdv],[data-cdq],[data-cdm],[data-cdp],[data-cdr],[data-cdrs],[data-cdreset],[data-cdx],[data-cdtp]'); if (!b || !$('cdRoot')) return;
   const d = b.dataset;
   if (d.cdl) { cd.level = d.cdl; if (cd.level === 'DEPT') { cd.project = null; cd.tower = null; } else if (cd.level === 'PROJECT') cd.tower = null; }
+  else if (d.cdx) { cd.open = cd.open || {}; cd.open[d.cdx] = !cd.open[d.cdx]; }
+  else if (d.cdtp) { const p = d.cdtp.split('|'); cd.level = 'TOWER'; cd.project = p[0]; cd.tower = p.slice(1).join('|'); const r = $('cdRoot'); cdRefresh(); if (r) r.scrollIntoView({behavior:'smooth'}); return; }
   else if (d.cdv) cd.view = d.cdv;
   else if (d.cdq) { if (d.cdq === 'ALL') cd.sel = null; else { const ms = QMAP[d.cdq].months; cd.sel = (cd.sel && cd.sel.length === ms.length && ms.every(m => cd.sel.indexOf(m) >= 0)) ? null : ms.slice(); } }
   else if (d.cdm) cdToggleMonth(d.cdm);
@@ -1316,7 +1331,6 @@ $('app').addEventListener('click', e => {
 $('app').addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'cdProj') { cd.project = t.value; cd.tower = null; cdRefresh(); }
-  else if (t.id === 'cdTow') { cd.tower = t.value; cdRefresh(); }
   else if (t.id === 'cdFc') { cd.fc = t.checked; cdRefresh(); }
 });
 $('app').addEventListener('input', e => { if (e.target.id === 'cdPace') { cd.pace = +e.target.value; cdPartial(); const rb = document.querySelector('[data-cdreset]'); if (rb) rb.style.visibility = 'visible'; } });
@@ -1325,7 +1339,7 @@ document.addEventListener('mouseover', e => { const t = e.target.closest ? e.tar
 document.addEventListener('mousemove', e => { const tp = $('tip'); if (tp.style.display !== 'block') return; const w = tp.offsetWidth; tp.style.left = Math.min(e.clientX + 14, window.innerWidth - w - 8) + 'px'; tp.style.top = (e.clientY + 16) + 'px'; });
 
 // ─── ACTIVITIES (weekly progress · cost per activity · cost vs work done) ─────
-let ACTS = [], ACTLOG = [], acMonth = null, acTow = null, acEdits = {}, acImp = null, acOn = '';
+let ACTS = [], ACTLOG = [], acMonth = null, acTow = null, acProj = null, acEdits = {}, acImp = null, acOn = '';
 const acCredit = s => { s = String(s == null ? '' : s).trim(); if (s === 'done') return 1; if (s === 'started') return 0.5; const n = parseFloat(s); return isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0; };
 const acSt = a => (acEdits[a.id] && acEdits[a.id].status !== undefined) ? acEdits[a.id].status : a.status;
 const acPct = a => Math.round(acCredit(acSt(a)) * 100);
@@ -1455,12 +1469,14 @@ function acBar() { const n = Object.keys(acEdits).length, b = $('acBar'); if (!b
 function renderActivities() {
   const adm = isAdm(), months = acMonths();
   let h = `<div class="qnote"><b>Activities · weekly progress</b><br>${adm ? 'Each week, type the <b>% completed</b> for every activity, or tap <b>Not started</b>, <b>Started</b> (50%) or <b>Done</b> (100%). ' : 'Read only. Admin updates the progress every week. '}<b>Cost consumed</b> is worked out automatically: <b>budget × % completed</b>. The CEO dashboard compares it with the actual cost the PM reports for the tower, to show wastage.</div>`;
-  if (adm) h += acImportBox();
-  if (!ACTS.length) return h + '<div class="msg">No activities yet.' + (adm ? ' Import your activity list above.' : ' Admin imports the activity list first.') + '</div>';
+  if (!ACTS.length) return h + (adm ? acImportBox() : '') + '<div class="msg">No activities yet.' + (adm ? ' Import your activity list above.' : ' Admin imports the activity list first.') + '</div>';
   if (!acMonth || months.indexOf(acMonth) < 0) { const ym = todayStr().slice(0, 7); acMonth = months.indexOf(ym) >= 0 ? ym : months[months.length - 1]; }
-  const towers = acTowers(acMonth); if (!acTow || !towers.some(t => t.k === acTow)) acTow = towers[0].k;
-  const all = ACTS.filter(a => a.month === acMonth), T = acAgg(all), AC = acActual(all);
-  h += `<div class="cdbar"><label class="fnote">Month <select id="acMonth" class="fysel">${months.map(m => `<option value="${m}"${m === acMonth ? ' selected' : ''}>${esc(mlabel(m))}</option>`).join('')}</select></label></div>`;
+  const allTowers = acTowers(acMonth), sites = allTowers.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
+  if (acProj && sites.indexOf(acProj) < 0) acProj = null;
+  const towers = acProj ? allTowers.filter(t => t.p === acProj) : allTowers; if (!acTow || !towers.some(t => t.k === acTow)) acTow = towers[0].k;
+  const all = ACTS.filter(a => a.month === acMonth && (!acProj || a.project === acProj)), T = acAgg(all), AC = acActual(all);
+  h += `<div class="cdbar"><label class="fnote">Month <select id="acMonth" class="fysel">${months.map(m => `<option value="${m}"${m === acMonth ? ' selected' : ''}>${esc(mlabel(m))}</option>`).join('')}</select></label><label class="fnote">Site <select id="acProj" class="fysel"><option value="">All sites</option>${sites.map(n => `<option${n === acProj ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label class="fnote">Tower <select id="acTowSel" class="fysel">${towers.map(t => `<option value="${esc(t.k)}"${t.k === acTow ? ' selected' : ''}>${esc((acProj ? '' : t.p + ' · ') + towLabel(t.b))}</option>`).join('')}</select></label></div>`;
+  if (adm) h += acImportBox();
   const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
   h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr2(T.budget), T.n + ' activities in ' + mlabel(acMonth))}${tile('Cost consumed (work done)', cr2(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target', C_ACH)}${tile('Activities', T.done + ' done', T.started + ' in progress · ' + (T.n - T.done - T.started) + ' not started')}${tile('Actual cost vs work', AC ? cr2(Math.abs(AC.gap)) : '—', AC ? (AC.gap > 0 ? 'actual spend ahead of work (' + AC.n + ' towers with PM cost)' : 'actual spend within work done') : 'PM has not entered tower cost', AC ? (AC.gap > 0 ? 'var(--red)' : 'var(--grn)') : '')}</div>`;
   // overview by tower
@@ -1559,6 +1575,8 @@ $('app').addEventListener('input', e => {
 $('app').addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'acMonth') { acMonth = t.value; acTow = null; render(); }
+  else if (t.id === 'acProj') { acProj = t.value || null; acTow = null; render(); }
+  else if (t.id === 'acTowSel') { acTow = t.value; render(); }
   else if (t.id === 'acOn') acOn = t.value;
   else if (t.id === 'acFile' && t.files && t.files[0]) acLoad(t.files[0]);
   else if (t.classList && t.classList.contains('acmap')) { acImp.map[t.dataset.k] = t.value; }
@@ -1697,7 +1715,7 @@ async function load() {
 }
 function signOut(keepMsg) {
   try { sessionStorage.removeItem('et_u'); } catch (e) {}
-  user = null; pin = ''; DATA = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
+  user = null; pin = ''; DATA = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acProj = null; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = 'none';
   $('app').innerHTML = '<div class="msg">Sign in to view the signed-off targets.</div>';
   $('savebar').classList.remove('show'); $('login').classList.add('show');
