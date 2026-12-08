@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Engineering Targets — Signed-off Cost Plan vs Achievement</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -1699,7 +1700,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 8 Dec · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
