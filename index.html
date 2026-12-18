@@ -1504,8 +1504,8 @@ function acSet(id, patch) {
 }
 function acBar() { const n = Object.keys(acEdits).length, b = $('acBar'); if (!b) return; b.classList.toggle('show', n > 0); $('acTxt').textContent = n + ' activit' + (n === 1 ? 'y' : 'ies') + ' changed, not saved yet'; }
 function renderActivities() {
-  const adm = isAdm(), months = acMonths();
-  let h = `<div class="qnote"><b>Activities · weekly progress</b><br>${adm ? 'Each week, type the <b>% completed</b> for every activity, or tap <b>Not started</b>, <b>Started</b> (50%) or <b>Done</b> (100%). ' : 'Read only. Admin updates the progress every week. '}<b>Cost consumed</b> is worked out automatically: <b>budget × % completed</b>. The CEO dashboard compares it with the actual cost the PM reports for the tower, to show wastage.</div>`;
+  const adm = isAdm() && !acLive(), months = acMonths();
+  let h = `<div class="qnote"><b>Activities · weekly progress</b><br>${adm ? 'Each week, type the <b>% completed</b> for every activity, or tap <b>Not started</b>, <b>Started</b> (50%) or <b>Done</b> (100%). ' : (acLive() ? 'Read only. Progress comes from the Google Sheet. ' : 'Read only. Admin updates the progress every week. ')}<b>Cost consumed</b> is worked out automatically: <b>budget × % completed</b>. The CEO dashboard compares it with the actual cost the PM reports for the tower, to show wastage.</div>` + acSyncBar();
   if (!ACTS.length) return h + (adm ? acImportBox() : '') + '<div class="msg">No activities yet.' + (adm ? ' Import your activity list above.' : ' Admin imports the activity list first.') + '</div>';
   if (!acMonth || months.indexOf(acMonth) < 0) { const ym = todayStr().slice(0, 7); acMonth = months.indexOf(ym) >= 0 ? ym : months[months.length - 1]; }
   const allTowers = acTowers(acMonth), sites = allTowers.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
@@ -1783,7 +1783,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 18 Dec · Nexus TB approved = 95% · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 18 Dec · Activities live from Google Sheet · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -2004,9 +2004,40 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { const id = e.target && e.target.id; if (id === 'nxiP' && nexImp) { nexImp.proj = e.target.value; render(); return; }
   if (id === 'nxtP' || id === 'nxtT' || id === 'nxtM') { if (Object.keys(nexTbEdit).length && !confirm('You have unsaved entries. Discard them?')) { render(); return; } nexTbEdit = {}; nexImp = null; if (id === 'nxtP') { nexTbProj = e.target.value; nexTow = nexTbProj === 'ALL' ? 'ALL' : ''; } else if (id === 'nxtT') nexTow = e.target.value; else nexTbMonth = e.target.value; render(); return; }
   if (e.target && e.target.id === 'nxFilt') { nexProj = e.target.value; nexBillEdit = null; render(); } else if (e.target && e.target.id === 'nxbP' && !nexBillEdit) { const n = NEX.bills.filter(b => b.projectId === e.target.value).length + 1; $('nxbN').value = 'RA-' + n; } });
+// ─── LIVE ACTIVITIES FROM THE GOOGLE SHEET ───────────────────────
+let ACSYNC = null, acSyncBusy = false;
+const acLive = () => !!(ACSYNC && ACSYNC.ok);
+async function actSyncNow(force, manual) {
+  if (!user || acSyncBusy) return; acSyncBusy = true;
+  const was = acLive();
+  if (manual) { ACSYNC = Object.assign({}, ACSYNC || {}, {busy:true}); if (curQ === 'ACT') keepScroll(render); }
+  try {
+    const d = await api('actSync', {userId:user.id, pin, force:!!force});
+    ACSYNC = d.sync || null; build(d);
+    if (curQ === 'ACT' || was !== acLive()) keepScroll(render);
+    if (manual) toast(acLive() ? (ACSYNC.changed ? 'Synced from the Google Sheet' : 'Already up to date') : 'Sync failed: ' + (ACSYNC && ACSYNC.error || 'unknown error'));
+  } catch (err) {
+    if (/PIN/.test(err.message)) { signOut(true); return; }
+    ACSYNC = {ok:false, error:err.message, at:''};
+    if (curQ === 'ACT') keepScroll(render);
+    if (manual) toast('Sync failed: ' + err.message);
+  } finally { acSyncBusy = false; }
+}
+function acSyncBar() {
+  const x = ACSYNC, adm = isAdm();
+  const btn = adm ? ` <button class="btn" id="acSyncBtn" ${x && x.busy ? 'disabled' : ''}>${x && x.busy ? 'Syncing…' : 'Sync now'}</button>` : '';
+  if (!x) return `<div class="qnote">Checking the Google Sheet for the latest progress…${btn}</div>`;
+  if (x.ok) {
+    const sk = (x.skipped || []).length ? `<br><span class="fnote">Not read: ${esc(x.skipped.slice(0, 6).join('; '))}${x.skipped.length > 6 ? ' and ' + (x.skipped.length - 6) + ' more' : ''}</span>` : '';
+    return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}</div>`;
+  }
+  return `<div class="qnote" style="border-color:var(--red)"><b>Could not read the Google Sheet</b> · ${esc(x.error || '')}${x.lastGood ? ' · last good sync ' + esc(String(x.lastGood).slice(11, 16)) : ''}${btn}<br><span class="fnote">Until it works, ${adm ? 'you can still type the progress here by hand.' : 'the last saved progress is shown.'}</span></div>`;
+}
+$('app').addEventListener('click', e => { if (e.target.closest('#acSyncBtn')) { e.preventDefault(); actSyncNow(true, true); } });
+setInterval(() => { if (user && co === 'MLL' && !document.hidden) actSyncNow(false, false); }, 300000);
 async function load() {
   $('app').innerHTML = '<div class="msg">Loading signed-off targets…</div>';
-  try { const d = await api('targetsGet', {userId:user.id, pin}); user = d.user; showUser(); build(d); stamp(); render(); }
+  try { const d = await api('targetsGet', {userId:user.id, pin}); user = d.user; showUser(); build(d); stamp(); render(); actSyncNow(false, false); }
   catch (err) {
     if (/PIN/.test(err.message)) { signOut(true); return; }
     $('app').innerHTML = '<div class="msg err">Could not load data: ' + esc(err.message) + '<br>Check that the Apps Script web app is deployed with access set to “Anyone”, then press Refresh.</div>';
@@ -2016,7 +2047,7 @@ async function load() {
 function signOut(keepMsg) {
   try { sessionStorage.removeItem('et_u'); sessionStorage.removeItem('et_co'); } catch (e) {}
   if ($('coSeg')) $('coSeg').style.display = 'none'; document.body.classList.remove('nex');
-  user = null; pin = ''; DATA = null; co = 'MLL'; NEX = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acProj = null; acLvl = 'DEPT'; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
+  user = null; pin = ''; ACSYNC = null; DATA = null; co = 'MLL'; NEX = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acProj = null; acLvl = 'DEPT'; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = 'none';
   $('app').innerHTML = '<div class="msg">Sign in to view the signed-off targets.</div>';
   $('savebar').classList.remove('show'); $('login').classList.add('show');
