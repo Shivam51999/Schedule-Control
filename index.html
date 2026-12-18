@@ -1783,7 +1783,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 18 Dec · Nexus TB all-projects · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 18 Dec · Nexus TB live sheet · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -1871,119 +1871,83 @@ function nxTargets(adm) {
   if (adm) h += `<div style="margin-top:12px"><button class="btn pri" data-nx="tgt-save"${n ? '' : ' disabled'}>Save targets${n ? ' (' + n + ')' : ''}</button> <button class="btn ghost" data-nx="tgt-disc"${n ? '' : ' disabled'}>Discard</button> <span id="nxErr" class="fnote" style="color:var(--red)"></span></div>`;
   return h;
 }
-// ── Trial balance: tower budget (WBS heads) vs estimate vs incurred, and margin against contract value ──
+// ── Trial balance: read live from the finance Google Sheet "TB for Nexus" (one tab = one project) ──
 const inrW = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const nxHeadKey = h => String(h || '').replace(/\s+/g, ' ').trim().toUpperCase();
-function nxParseTB(text) {      // reads the Excel block pasted from the Nexus budget sheet
-  const raw = String(text || '').replace(/\r/g, '').split('\n'), lines = []; let buf = null;
-  raw.forEach(l => { if (buf !== null) { buf += ' ' + l; if ((buf.match(/"/g) || []).length % 2 === 0) { lines.push(buf); buf = null; } } else if ((l.match(/"/g) || []).length % 2 === 1) buf = l; else lines.push(l); });
-  if (buf !== null) lines.push(buf);
-  const isNum = t => /^-?[\d,]+(\.\d+)?$/.test(t) || t === '-', num = t => t === '-' ? 0 : parseFloat(t.replace(/,/g, ''));
-  const out = {project:'', name:'', config:'', area:null, rate:null, rows:[], totalApproved:null, totalEstimate:null, issues:[]};
-  lines.forEach(line => {
-    const tk = line.split('\t').map(x => x.replace(/"/g, '').replace(/\s+/g, ' ').trim()).filter(x => x !== ''); if (!tk.length) return;
-    const up = tk.join(' ').toUpperCase(), numsAfter = from => tk.slice(from).filter(isNum).map(num);
-    if (/^SR\.?\s*NO\.?/.test(up) && tk.length >= 3 && /^HEADS$/i.test(tk[1])) { out.project = tk[tk.length - 1]; return; }
-    if (/BUILDING \/?\s*TOWER NAME/.test(up)) { out.name = tk[tk.length - 1].replace(/^building\s+/i, ''); return; }
-    if (/CONFIGURATION/.test(up)) { out.config = tk[tk.length - 1]; return; }
-    if (/BUILT-?UP AREA/.test(up)) { const n = numsAfter(1)[0]; if (n !== undefined) out.area = n; return; }
-    if (/CONTRACT RATE/.test(up)) { const n = numsAfter(1)[0]; if (n !== undefined) out.rate = n; return; }
-    if (/^TOTAL AMOUNT WITH PROVISION/.test(up)) return;
-    if (/^TOTAL AMOUNT/.test(up)) { const n = numsAfter(1); out.totalApproved = n[0]; out.totalEstimate = n[1]; return; }
-    if (/^\d+(\.\d+)?%$/.test(tk[0])) { const n = numsAfter(2); if (n.length) out.rows.push({code:tk[0], head:tk[1], level:'P', approved:0, estimate:n[n.length - 1]}); return; }
-    const m = /^(\d+)(\.\d+)?$/.exec(tk[0]); if (!m || /^SR\.?NO/.test(up)) return;
-    const hi = tk.findIndex((t, i) => i > 0 && /[A-Za-z]/.test(t)); if (hi < 0) return;
-    const n = numsAfter(hi + 1); if (!n.length) return;
-    out.rows.push({code:tk[0], head:tk[hi], level:m[2] ? 'S' : 'H', approved:n[0], estimate:n.length > 1 ? n[1] : n[0]});
-  });
-  // checks
-  const seen = {}; out.rows.forEach(r => { const k = nxHeadKey(r.head); if (seen[k]) out.issues.push('"' + r.head + '" appears twice'); seen[k] = 1; });
-  const leaf = nxLeafRows(out.rows), sum = k => leaf.filter(r => r.level !== 'P').reduce((x, r) => x + r[k], 0);
-  if (out.totalApproved != null && Math.abs(sum('approved') - out.totalApproved) > 2) out.issues.push('Approved heads add up to ' + inrW(sum('approved')) + ' but the sheet total says ' + inrW(out.totalApproved));
-  if (out.totalEstimate != null && Math.abs(sum('estimate') - out.totalEstimate) > 2) out.issues.push('Estimates add up to ' + inrW(sum('estimate')) + ' but the sheet total says ' + inrW(out.totalEstimate));
-  out.rows.forEach((r, i) => { if (r.level === 'H' && out.rows[i + 1] && out.rows[i + 1].level === 'S') { let a = 0, e = 0, j = i + 1; while (out.rows[j] && out.rows[j].level === 'S') { a += out.rows[j].approved; e += out.rows[j].estimate; j++; } if (Math.abs(a - r.approved) > 2 || Math.abs(e - r.estimate) > 2) out.issues.push('Head "' + r.head + '": its sub-heads add up to ' + inrW(a) + ' / ' + inrW(e) + ' but the head shows ' + inrW(r.approved) + ' / ' + inrW(r.estimate)); } });
-  return out;
+let TBD = null, tbBusy = false, tbAt = '', tbErr = '', tbSkipped = [], tbSig = '', tbLast = 0, tbName = '';
+function nxBuildTBD(d) {
+  TBD = {projects:[], towers:[], budget:[]};
+  (d.tbTabs || []).forEach(t => { const id = 'L:' + t.tab; TBD.projects.push({id, name:t.tab}); TBD.towers.push({id, projectId:id, name:t.tower || t.tab, config:t.config || '', area:t.area || 0, rate:t.rate || 0});
+    t.rows.forEach((r, i) => TBD.budget.push({towerId:id, seq:i + 1, code:r.code, head:r.head, level:r.level, approved:r.approved, estimate:r.estimate, incurred:r.incurred})); });
+  tbSkipped = d.tbSkipped || []; tbAt = d.tbAt || ''; tbName = d.tbName || '';
 }
-function nxLeafRows(rows) { return rows.filter((r, i) => r.level === 'S' || r.level === 'P' || (r.level === 'H' && !(rows[i + 1] && rows[i + 1].level === 'S'))); }
-function nxTBData(towerIds) {   // rows with approved / estimate / incurred for one tower or a set of towers
-  const spans = []; NEX.towers.filter(t => towerIds.indexOf(t.id) >= 0).forEach(t => {
-    const b = NEX.budget.filter(r => r.towerId === t.id).sort((x, y) => x.seq - y.seq), inc = {};
-    NEX.incurred.filter(r => r.towerId === t.id).forEach(r => { const k = nxHeadKey(r.head); inc[k] = (inc[k] || 0) + r.amount; });
-    spans.push({t, b, inc});
-  });
-  return spans;
+async function nxLoadTB(silent) {
+  if (tbBusy) return; tbBusy = true; tbLast = Date.now();
+  try { const d = await api('nexusTbLive', {userId:user.id, pin}), sig = JSON.stringify([d.tbTabs, d.nexBills, d.nexProjects]), changed = sig !== tbSig; tbSig = sig; tbErr = ''; setNex(d); nxBuildTBD(d); tbBusy = false;
+    if (co === 'NEX' && nexTab === 'TB' && (changed || !silent)) render(); }
+  catch (e) { tbErr = e.message; tbBusy = false; if (co === 'NEX' && nexTab === 'TB' && (!silent || !TBD)) render(); }
 }
-function nxTBTable(adm, ids, month) {
-  const sp = nxTBData(ids), single = ids.length === 1 && sp.length === 1;
-  if (!sp.length || sp.every(x => !x.b.length)) return {html:'<div class="msg">No budget loaded for this tower yet.' + (adm ? ' Use "Import budget" above.' : '') + '</div>', tot:null};
-  // roll up by head
-  const heads = [], idx = {}; let prov = [];
-  sp.forEach(x => x.b.forEach((r, i) => {
-    const nx = x.b[i + 1], leaf = r.level === 'S' || r.level === 'P' || (r.level === 'H' && !(nx && nx.level === 'S')), k = (r.level === 'P' ? 'P|' : '') + nxHeadKey(r.head);
-    if (single || r.level !== 'S') { if (!(k in idx)) { idx[k] = heads.length; heads.push({code:r.code, head:r.head, level:r.level, a:0, e:0, i:0, leaf, key:nxHeadKey(r.head), subs:[]}); } const h = heads[idx[k]]; h.a += r.approved; h.e += r.estimate; if (leaf) h.i += x.inc[nxHeadKey(r.head)] || 0; }
-  }));
-  if (!single) {   // sub-head incurred rolls into its main head
-    sp.forEach(x => { let cur = null; x.b.forEach((r, i) => { if (r.level === 'H') cur = r; else if (r.level === 'S' && cur) { const h = heads[idx[nxHeadKey(cur.head)]]; h.i += x.inc[nxHeadKey(r.head)] || 0; } }); });
-  } else {         // main head with subs: incurred = sum of its subs
-    let cur = null; heads.forEach(h => { if (h.level === 'H') cur = h; else if (h.level === 'S' && cur && !cur.leaf) cur.i += h.i; });
-  }
-  const cost = heads.filter(h => h.level !== 'P'), provs = heads.filter(h => h.level === 'P');
-  const topCost = cost.filter(h => h.level === 'H'), A = topCost.reduce((x, h) => x + h.a, 0), E = topCost.reduce((x, h) => x + h.e, 0), I = topCost.reduce((x, h) => x + h.i, 0), PV = provs.reduce((x, h) => x + h.e, 0);
-  const ed = nexTbEdit, td = (v, cl) => `<td${cl ? ` class="${cl}"` : ''}>${v}</td>`;
-  const row = h => { const rem = h.e - h.i, over = h.i > h.e + 0.5, sub = h.level === 'S', mon = single && h.leaf && h.level !== 'P' ? inc1(sp[0], h.key, month) : null;
-    return `<tr${h.level === 'H' && !h.leaf ? ' style="background:#f7f9fc;font-weight:700"' : ''}><td style="text-align:left;${sub ? 'padding-left:28px' : ''}"><span class="mut" style="margin-right:6px">${esc(h.code)}</span>${esc(h.head)}</td>${td(inrW(h.a))}${td(inrW(h.e))}${td(h.i ? inrW(h.i) : '<span class="mut">—</span>', over ? 'bad' : '')}${td(inrW(Math.max(0, rem)))}${td(h.e ? (h.i / h.e * 100).toFixed(0) + '%' : '—', over ? 'bad' : '')}${td(h.e - h.a < -0.5 ? '<span class="good">' + inrW(h.a - h.e) + ' saved</span>' : h.e - h.a > 0.5 ? '<span class="bad">' + inrW(h.e - h.a) + ' over</span>' : '<span class="mut">—</span>')}${single ? (adm && h.leaf ? `<td><input class="nxin${h.key in ed ? ' dirty' : ''}" style="width:112px;text-align:right" inputmode="decimal" data-nxi="${esc(h.key)}" data-head="${esc(h.head)}" value="${h.key in ed ? esc(ed[h.key]) : (mon || '')}"></td>` : `<td>${mon ? inrW(mon) : '<span class="mut">—</span>'}</td>`) : ''}</tr>`; };
-  function inc1(x, k, m) { return NEX.incurred.filter(r => r.towerId === x.t.id && r.month === m && nxHeadKey(r.head) === k).reduce((a, r) => a + r.amount, 0); }
-  const html = `<div class="box scroll"><table><thead><tr><th style="text-align:left">Head</th><th>Approved budget (E0)</th><th>Estimate</th><th>Incurred to date</th><th>Estimate still to spend</th><th>% spent</th><th>Estimate vs approved</th>${single ? `<th>Incurred in ${esc(mlabel(month))}</th>` : ''}</tr></thead><tbody>${cost.map(row).join('')}<tr style="font-weight:700;background:#f1f4f9"><td style="text-align:left">Total cost</td>${td(inrW(A))}${td(inrW(E))}${td(inrW(I))}${td(inrW(Math.max(0, E - I)))}${td(E ? (I / E * 100).toFixed(0) + '%' : '—')}${td('')}${single ? '<td></td>' : ''}</tr>${provs.length ? `<tr><td colspan="${single ? 8 : 7}" style="text-align:left;background:#fafbfd"><span class="fnote">Budget provision</span></td></tr>${provs.map(h => `<tr><td style="text-align:left"><span class="mut" style="margin-right:6px">${esc(h.code)}</span>${esc(h.head)}</td>${td('')}${td(inrW(h.e))}${td('')}${td('')}${td('')}${td('')}${single ? '<td></td>' : ''}</tr>`).join('')}<tr style="font-weight:700;background:#f1f4f9"><td style="text-align:left">Total with provision</td>${td(inrW(A))}${td(inrW(E + PV))}${td(inrW(I))}${td('')}${td('')}${td('')}${single ? '<td></td>' : ''}</tr>` : ''}</tbody></table></div>`;
-  return {html, tot:{A, E, I, PV}};
+setInterval(() => { if (user && co === 'NEX' && nexTab === 'TB' && !document.hidden) nxLoadTB(true); }, 60000);
+function nxBilledFor(p) { const m = NEX.projects.find(q => nxHeadKey(q.name) === nxHeadKey(p.name)); return m ? nxBilled(m.id) : 0; }
+function nxAgg(ids) {     // budget heads of one tower (with sub-heads) or of several towers (main heads only)
+  const single = ids.length === 1, idx = {}, heads = [];
+  ids.forEach(id => { const b = TBD.budget.filter(r => r.towerId === id).sort((x, y) => x.seq - y.seq); let cur = null;
+    b.forEach((r, i) => { const nx = b[i + 1], hasSub = r.level === 'H' && nx && nx.level === 'S', leaf = r.level === 'S' || r.level === 'P' || !hasSub, own = (leaf && r.level !== 'P') ? (r.incurred || 0) : 0, k = (r.level === 'P' ? 'P|' : '') + nxHeadKey(r.head);
+      if (r.level === 'H') cur = k; else if (r.level === 'P') cur = null;
+      if (r.level === 'S' && !single) { if (cur && idx[cur] !== undefined) heads[idx[cur]].i += own; return; }
+      if (!(k in idx)) { idx[k] = heads.length; heads.push({code:r.code, head:r.head, level:r.level, a:0, e:0, i:0, leaf}); }
+      const h = heads[idx[k]]; h.a += r.approved; h.e += r.estimate; h.i += own;
+      if (r.level === 'S' && single && cur && idx[cur] !== undefined) heads[idx[cur]].i += own; }); });
+  const cost = heads.filter(h => h.level !== 'P'), provs = heads.filter(h => h.level === 'P'), top = cost.filter(h => h.level === 'H');
+  return {single, cost, provs, A:top.reduce((x, h) => x + h.a, 0), E:top.reduce((x, h) => x + h.e, 0), I:top.reduce((x, h) => x + h.i, 0), PV:provs.reduce((x, h) => x + h.e, 0)};
+}
+function nxTbWarn(ids) {  // sub-heads that do not add up to their main head
+  const w = []; ids.forEach(id => { const b = TBD.budget.filter(r => r.towerId === id).sort((x, y) => x.seq - y.seq), t = TBD.towers.find(q => q.id === id);
+    b.forEach((r, i) => { if (r.level === 'H' && b[i + 1] && b[i + 1].level === 'S') { let a = 0, e = 0, j = i + 1; while (b[j] && b[j].level === 'S') { a += b[j].approved; e += b[j].estimate; j++; } if (Math.abs(a - r.approved) > 2 || Math.abs(e - r.estimate) > 2) w.push(esc(t.name) + ': head “' + esc(r.head) + '” does not equal the sum of its sub-heads (' + inrW(r.approved) + ' vs ' + inrW(a) + ')'); } }); });
+  return w;
+}
+function nxTbTable(g) {
+  const td = (v, c) => `<td${c ? ` class="${c}"` : ''}>${v}</td>`, bal = v => (v < -0.5 ? '−' + inrW(-v) : inrW(v));
+  const row = h => { const rem = h.e - h.i, over = h.i > h.e + 0.5, sub = h.level === 'S';
+    return `<tr${h.level === 'H' && !h.leaf ? ' style="background:#f7f9fc;font-weight:700"' : ''}><td style="text-align:left;${sub ? 'padding-left:28px' : ''}"><span class="mut" style="margin-right:6px">${esc(h.code)}</span>${esc(h.head)}</td>${td(inrW(h.a))}${td(inrW(h.e))}${td(h.i ? inrW(h.i) : '<span class="mut">—</span>', over ? 'bad' : '')}${td(bal(rem), over ? 'bad' : '')}${td(h.e ? (h.i / h.e * 100).toFixed(0) + '%' : '—', over ? 'bad' : '')}${td(h.e - h.a < -0.5 ? '<span class="good">' + inrW(h.a - h.e) + ' saved</span>' : h.e - h.a > 0.5 ? '<span class="bad">' + inrW(h.e - h.a) + ' over</span>' : '<span class="mut">—</span>')}</tr>`; };
+  return `<div class="box scroll"><table><thead><tr><th style="text-align:left">Head</th><th>Approved budget (E0)</th><th>Estimate</th><th>Cost incurred till date</th><th>Balance cost</th><th>% spent</th><th>Estimate vs approved</th></tr></thead><tbody>${g.cost.map(row).join('')}<tr style="font-weight:700;background:#f1f4f9"><td style="text-align:left">Total cost</td>${td(inrW(g.A))}${td(inrW(g.E))}${td(inrW(g.I))}${td(bal(g.E - g.I))}${td(g.E ? (g.I / g.E * 100).toFixed(0) + '%' : '—')}${td('')}</tr>${g.provs.length ? `<tr><td colspan="7" style="text-align:left;background:#fafbfd"><span class="fnote">Budget provision</span></td></tr>${g.provs.map(h => `<tr><td style="text-align:left"><span class="mut" style="margin-right:6px">${esc(h.code)}</span>${esc(h.head)}</td>${td('')}${td(inrW(h.e))}${td('')}${td('')}${td('')}${td('')}</tr>`).join('')}<tr style="font-weight:700;background:#f1f4f9"><td style="text-align:left">Total with provision</td>${td(inrW(g.A))}${td(inrW(g.E + g.PV))}${td(inrW(g.I))}${td(bal(g.E + g.PV - g.I))}${td('')}${td('')}</tr>` : ''}</tbody></table></div>`;
+}
+function nxProjSummary() {
+  let tA = 0, tE = 0, tI = 0, tC = 0, tB = 0;
+  const rows = TBD.projects.map(p => { const ts = TBD.towers.filter(t => t.projectId === p.id), c = ts.reduce((x, t) => x + t.area * t.rate, 0), g = nxAgg(ts.map(t => t.id)), est = g.E + g.PV, bl = nxBilledFor(p), m = c - est, mp = c ? m / c * 100 : 0, k = mp >= 5 ? 'g' : mp >= 0 ? 'y' : 'r';
+    tA += g.A; tE += est; tI += g.I; tC += c; tB += bl;
+    return `<tr data-nxgo="${esc(p.id)}" style="cursor:pointer"><td style="text-align:left"><b>${esc(p.name)}</b> <span class="fnote">${esc(ts.map(t => t.name).join(', '))}</span></td><td>${inrW(c)}</td><td>${inrW(g.A)}</td><td>${inrW(est)}</td><td>${inrW(g.I)}</td><td>${est ? (g.I / est * 100).toFixed(0) : 0}%</td><td>${inrW(bl)}</td><td class="${m < 0 ? 'bad' : 'good'}">${m < 0 ? '−' : ''}${inrW(Math.abs(m))}</td><td><span class="nxb ${k}">${mp.toFixed(1)}%</span></td></tr>`; }).join('');
+  const m = tC - tE, mp = tC ? m / tC * 100 : 0, k = mp >= 5 ? 'g' : mp >= 0 ? 'y' : 'r';
+  return `<div class="stitle" style="margin-top:20px">Project-wise trial balance <span class="fnote">tap a project to open it</span></div><div class="box scroll"><table><thead><tr><th style="text-align:left">Project</th><th>Contract value</th><th>Approved budget</th><th>Estimate + provision</th><th>Cost incurred</th><th>% spent</th><th>Billed</th><th>Expected margin</th><th>Margin %</th></tr></thead><tbody>${rows}<tr style="font-weight:700;background:#f1f4f9"><td style="text-align:left">All projects</td><td>${inrW(tC)}</td><td>${inrW(tA)}</td><td>${inrW(tE)}</td><td>${inrW(tI)}</td><td>${tE ? (tI / tE * 100).toFixed(0) : 0}%</td><td>${inrW(tB)}</td><td class="${m < 0 ? 'bad' : 'good'}">${m < 0 ? '−' : ''}${inrW(Math.abs(m))}</td><td><span class="nxb ${k}">${mp.toFixed(1)}%</span></td></tr></tbody></table></div>`;
 }
 function nxTB(adm) {
-  const P = NEX.projects; if (!P.length) return (adm ? `<div class="box pad" style="margin-bottom:16px"><div class="stitle" style="margin:0 0 6px">Import a project budget from Excel</div><div class="fnote">Copy one project sheet (MYRA, MITHILA…) and paste it here. The project and tower are created from it.</div><textarea id="nxImpT" class="nxin" style="width:100%;height:120px;font-family:monospace;font-size:12px;margin-top:8px">${nexImp ? esc(nexImp.text) : ''}</textarea><div style="margin-top:8px"><button class="btn" data-nx="imp-read">Read it</button></div>${nexImp ? nxImpPreview(nexImp) : ''}</div>` : '') + '<div class="msg">No Nexus project yet.' + (adm ? ' Import a budget sheet above, or add one in the Projects tab.' : '') + '</div>';
-  const allP = nexTbProj === 'ALL', pid = allP ? 'ALL' : (nexTbProj && P.some(p => p.id === nexTbProj) ? nexTbProj : P[0].id); nexTbProj = pid;
-  const proj = allP ? {id:'ALL', name:'All Nexus projects'} : P.find(p => p.id === pid), tws = allP ? NEX.towers.slice() : NEX.towers.filter(t => t.projectId === pid);
-  const tid = allP ? 'ALL' : (nexTow === 'ALL' && tws.length > 1 ? 'ALL' : (tws.some(t => t.id === nexTow) ? nexTow : (tws[0] ? tws[0].id : '')));
-  nexTow = tid; const mo = nexTbMonth || todayStr().slice(0, 7), e = nexTowEdit, imp = nexImp; nexTbMonth = mo;
-  let h = `<div class="cdbar"><label class="fnote">Project <select id="nxtP" class="fysel">${P.length > 1 ? `<option value="ALL"${allP ? ' selected' : ''}>All projects (total)</option>` : ''}${P.map(p => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>${tws.length && !allP ? `<label class="fnote">Tower <select id="nxtT" class="fysel">${tws.length > 1 ? `<option value="ALL"${tid === 'ALL' ? ' selected' : ''}>All towers</option>` : ''}${tws.map(t => `<option value="${esc(t.id)}"${t.id === tid ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}${tid && tid !== 'ALL' && !allP ? `<label class="fnote">Month <select id="nxtM" class="fysel">${fyMonths().concat(fyMonths().indexOf(mo) < 0 ? [mo] : []).filter(m => m <= todayStr().slice(0, 7)).map(m => `<option value="${m}"${m === mo ? ' selected' : ''}>${esc(mlabel(m))}</option>`).join('')}</select></label>` : ''}</div>`;
-  if (adm) {
-    if (!allP) h += `<div class="box pad" style="margin-bottom:16px"><div class="stitle" style="margin:0 0 6px">${e ? 'Edit tower' : 'Add a tower to ' + esc(proj.name)}</div><div class="nxf"><label>Tower name<input id="nxwN" class="nxin" style="width:140px" value="${esc(e ? e.name : '')}" placeholder="e.g. Building A"></label><label>Configuration<input id="nxwC" class="nxin" style="width:170px" value="${esc(e ? e.config : '')}" placeholder="B+G+14 floors"></label><label>Built-up area (sqft)<input id="nxwA" class="nxin" style="width:120px" inputmode="decimal" value="${e ? e.area : ''}"></label><label>Nexus contract rate (₹/sqft, ex-GST)<input id="nxwR" class="nxin" style="width:140px" inputmode="decimal" value="${e ? e.rate : ''}"></label><span><button class="btn pri" data-nx="tow-save">${e ? 'Update tower' : 'Save tower'}</button>${e ? ' <button class="btn ghost" data-nx="tow-cancel">Cancel</button>' : ''}</span></div><div id="nxErr" class="fnote" style="color:var(--red);margin-top:6px"></div></div>`;
-    h += `<details class="box pad" style="margin-bottom:16px"${imp ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">Import budget from Excel <span class="fnote">one project sheet at a time (MYRA, MITHILA… tabs) — the project and tower are picked up from the sheet itself</span></summary><div style="margin-top:10px"><textarea id="nxImpT" class="nxin" style="width:100%;height:120px;font-family:monospace;font-size:12px" placeholder="Copy the cells in Excel and paste here">${imp ? esc(imp.text) : ''}</textarea><div style="margin-top:8px"><button class="btn" data-nx="imp-read">Read it</button></div>${imp ? nxImpPreview(imp) : ''}</div></details>`;
-  }
-  if (!tws.length) return h + '<div class="msg">No towers yet for this project.' + (adm ? ' Add one above, or import a budget sheet (it fills the tower details too).' : '') + '</div>';
-  const ids = tid === 'ALL' ? tws.map(t => t.id) : [tid], tw1 = tid === 'ALL' ? null : tws.find(t => t.id === tid), T = nxTBTable(adm && !allP, ids, mo);
+  if (!TBD) { if (!tbBusy) nxLoadTB(false); return tbErr ? `<div class="msg err">${esc(tbErr)}<br><br><button class="btn" data-nx="tb-refresh">Try again</button></div>` : '<div class="msg">Reading the Trial Balance sheet…</div>'; }
+  if (!tbBusy && Date.now() - tbLast > 30000) nxLoadTB(true);
+  const P = TBD.projects; if (!P.length) return `<div class="msg">No project tab with a budget table was found in the Trial Balance sheet.${tbSkipped.length ? '<br>Not read: ' + esc(tbSkipped.join(', ')) : ''}</div>`;
+  if (nexTbProj !== 'ALL' && !P.some(p => p.id === nexTbProj)) nexTbProj = P.length > 1 ? 'ALL' : P[0].id; if (P.length === 1) nexTbProj = P[0].id;
+  const isAll = nexTbProj === 'ALL', proj = isAll ? {id:'ALL', name:'All Nexus projects'} : P.find(p => p.id === nexTbProj), tws = isAll ? TBD.towers : TBD.towers.filter(t => t.projectId === nexTbProj);
+  const tid = isAll ? 'ALL' : (nexTow === 'ALL' && tws.length > 1 ? 'ALL' : (tws.some(t => t.id === nexTow) ? nexTow : tws[0].id)); nexTow = tid;
+  const ids = tid === 'ALL' ? tws.map(t => t.id) : [tid], tw1 = tid === 'ALL' ? null : tws.find(t => t.id === tid), g = nxAgg(ids);
   const contract = ids.reduce((x, id) => { const t = tws.find(q => q.id === id); return x + t.area * t.rate; }, 0), area = ids.reduce((x, id) => x + tws.find(q => q.id === id).area, 0);
-  h += `<div class="stitle">${esc(proj.name)} · ${tw1 ? esc(tw1.name) : 'All towers'} <span class="fnote">${allP ? tws.length + ' towers · ' : ''}${tw1 ? esc(tw1.config || '') + ' · ' : ''}${area.toLocaleString('en-IN')} sqft${tw1 ? ' · contract rate ₹' + tw1.rate.toLocaleString('en-IN') + '/sqft' : ''}${adm && tw1 ? '' : ''}</span>${adm && tw1 ? `<button class="nxlink" data-nx="tow-edit" data-id="${esc(tw1.id)}">Edit tower</button><button class="nxlink" style="color:var(--red)" data-nx="tow-del" data-id="${esc(tw1.id)}">Remove</button>` : ''}</div>`;
-  if (T.tot) {
-    const tot = T.tot, estAll = tot.E + tot.PV, billed = allP ? P.reduce((x, q) => x + nxBilled(q.id), 0) : nxBilled(pid), m1 = contract - estAll, m1p = contract ? m1 / contract * 100 : 0, m2 = contract - (tot.A), TARGET = 5, mk = m1p >= TARGET ? 'g' : m1p >= 0 ? 'y' : 'r', tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
-    h += `<div class="kgrid">${tile('Contract value', cr2(contract), area.toLocaleString('en-IN') + ' sqft × rate')}${tile('Approved budget', cr2(tot.A), 'E0, before provision')}${tile('Estimate + provision', cr2(estAll), 'expected total cost')}${tile('Incurred to date', cr2(tot.I), (estAll ? (tot.I / estAll * 100).toFixed(0) : 0) + '% of estimate', 'var(--blu)')}${tile('Expected margin', (m1 < 0 ? '−' : '') + cr2(Math.abs(m1)), `<span class="nxb ${mk}">${m1p.toFixed(1)}% of contract · target ${TARGET}%</span>`, mk === 'r' ? 'var(--red)' : mk === 'y' ? '#9a6b00' : 'var(--grn)')}</div>`;
-    h += allP ? nxProjSummary(P) : '';
-    h += (allP ? '<div class="stitle" style="margin-top:20px">Head-wise total <span class="fnote">all projects together, main heads</span></div>' : '') + T.html;
-    h += `<div style="height:22px"></div><div class="stitle">Trial balance <span class="fnote">${allP ? 'All projects' : tw1 ? esc(tw1.name) : 'All towers'} · revenue against cost</span></div><div class="box scroll"><table><thead><tr><th style="text-align:left">Item</th><th>Amount</th><th style="text-align:left">How it is worked out</th></tr></thead><tbody>
+  const billed = isAll ? P.reduce((x, q) => x + nxBilledFor(q), 0) : nxBilledFor(proj), estAll = g.E + g.PV, m1 = contract - estAll, m1p = contract ? m1 / contract * 100 : 0, TARGET = 5, mk = m1p >= TARGET ? 'g' : m1p >= 0 ? 'y' : 'r';
+  const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`, warns = nxTbWarn(ids);
+  let h = `<div class="cdbar"><label class="fnote">Project <select id="nxtP" class="fysel">${P.length > 1 ? `<option value="ALL"${isAll ? ' selected' : ''}>All projects (total)</option>` : ''}${P.map(p => `<option value="${esc(p.id)}"${p.id === nexTbProj ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>${!isAll && tws.length > 1 ? `<label class="fnote">Tower <select id="nxtT" class="fysel"><option value="ALL"${tid === 'ALL' ? ' selected' : ''}>All towers</option>${tws.map(t => `<option value="${esc(t.id)}"${t.id === tid ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}<span class="chip ok">● Live from Google Sheet${tbName ? ' “' + esc(tbName) + '”' : ''}</span><span class="fnote">${P.length} project tab${P.length > 1 ? 's' : ''} · updated ${esc(String(tbAt).slice(11) || '')}${tbErr ? ' · <span style="color:var(--red)">last refresh failed: ' + esc(tbErr) + '</span>' : ''}</span><button class="btn ghost" data-nx="tb-refresh"${tbBusy ? ' disabled' : ''}>↻ Refresh now</button></div>`;
+  if (tbSkipped.length) h += `<div class="fnote" style="margin:-4px 0 10px">Tabs not read (no budget table found): ${esc(tbSkipped.join(', '))}</div>`;
+  warns.forEach(x => h += `<div class="fnote" style="color:#9a6b00;margin-bottom:4px">⚠ ${x}</div>`);
+  h += `<div class="stitle">${esc(proj.name)}${tw1 && tws.length > 1 ? ' · ' + esc(tw1.name) : ''} <span class="fnote">${isAll ? TBD.towers.length + ' towers · ' : tw1 ? esc(tw1.config || '') + ' · ' : ''}${area.toLocaleString('en-IN')} sqft${tw1 ? ' · contract rate ₹' + tw1.rate.toLocaleString('en-IN') + '/sqft' : ''}</span></div>`;
+  h += `<div class="kgrid">${tile('Contract value', cr(contract), area.toLocaleString('en-IN') + ' sqft × rate')}${tile('Approved budget', cr(g.A), 'E0, before provision')}${tile('Estimate + provision', cr(estAll), 'expected total cost')}${tile('Cost incurred', cr(g.I), (estAll ? (g.I / estAll * 100).toFixed(0) : 0) + '% of estimate', 'var(--blu)')}${tile('Expected margin', (m1 < 0 ? '−' : '') + cr(Math.abs(m1)), `<span class="nxb ${mk}">${m1p.toFixed(1)}% of contract · target ${TARGET}%</span>`, mk === 'r' ? 'var(--red)' : mk === 'y' ? '#9a6b00' : 'var(--grn)')}</div>`;
+  if (isAll) h += nxProjSummary() + '<div class="stitle" style="margin-top:20px">Head-wise total <span class="fnote">all projects together, main heads</span></div>';
+  h += nxTbTable(g);
+  h += `<div style="height:22px"></div><div class="stitle">Trial balance <span class="fnote">${esc(proj.name)}${tw1 && tws.length > 1 ? ' · ' + esc(tw1.name) : ''} · revenue against cost</span></div><div class="box scroll"><table><thead><tr><th style="text-align:left">Item</th><th>Amount</th><th style="text-align:left">How it is worked out</th></tr></thead><tbody>
 <tr><td style="text-align:left"><b>Revenue</b> — contract value</td><td>${inrW(contract)}</td><td style="text-align:left" class="fnote">built-up area × Nexus contract rate</td></tr>
-${tw1 ? '' : `<tr><td style="text-align:left">Billed to date (${allP ? 'all projects' : 'whole project'}, from Billing tab)</td><td>${inrW(billed)}</td><td style="text-align:left" class="fnote">${contract ? (billed / contract * 100).toFixed(1) : 0}% of contract value of the towers listed</td></tr>`}
-<tr><td style="text-align:left"><b>Cost</b> — approved budget (E0)</td><td>${inrW(tot.A)}</td><td style="text-align:left" class="fnote">margin on approved budget: ${inrW(contract - tot.A)} (${contract ? ((contract - tot.A) / contract * 100).toFixed(1) : 0}%)</td></tr>
-<tr><td style="text-align:left">Cost — estimate</td><td>${inrW(tot.E)}</td><td style="text-align:left" class="fnote">current expected cost of the heads</td></tr>
-<tr><td style="text-align:left">Cost — budget provision</td><td>${inrW(tot.PV)}</td><td style="text-align:left" class="fnote">escalation and contingency</td></tr>
-<tr><td style="text-align:left">Cost — incurred to date</td><td>${inrW(tot.I)}</td><td style="text-align:left" class="fnote">entered by Admin month by month</td></tr>
-<tr><td style="text-align:left">Cost — still to incur</td><td>${inrW(Math.max(0, estAll - tot.I))}</td><td style="text-align:left" class="fnote">estimate + provision − incurred</td></tr>
-<tr style="font-weight:700;background:#f1f4f9"><td style="text-align:left">Expected margin (contract − estimate − provision)</td><td class="${m1 < 0 ? 'bad' : 'good'}">${m1 < 0 ? '−' : ''}${inrW(Math.abs(m1))}</td><td style="text-align:left"><span class="nxb ${mk}">${m1p.toFixed(1)}% · target ${TARGET}%${mk === 'r' ? ' · below zero' : mk === 'y' ? ' · below target' : ''}</span></td></tr></tbody></table></div>`;
-    if (adm && tw1) h += `<div style="margin-top:12px"><button class="btn pri" data-nx="inc-save"${Object.keys(nexTbEdit).length ? '' : ' disabled'}>Save incurred cost for ${esc(mlabel(mo))}${Object.keys(nexTbEdit).length ? ' (' + Object.keys(nexTbEdit).length + ')' : ''}</button> <button class="btn ghost" data-nx="inc-disc"${Object.keys(nexTbEdit).length ? '' : ' disabled'}>Discard</button> <span class="fnote">Type what was spent in the month on each head; the table updates after saving.</span> <span id="nxErr2" class="fnote" style="color:var(--red)"></span></div>`;
-  } else h += T.html;
+<tr><td style="text-align:left">Billed to date</td><td>${inrW(billed)}</td><td style="text-align:left" class="fnote">${contract ? (billed / contract * 100).toFixed(1) : 0}% of contract value · RA bills from the Billing tab, matched by project name</td></tr>
+<tr><td style="text-align:left"><b>Cost</b> — approved budget (E0)</td><td>${inrW(g.A)}</td><td style="text-align:left" class="fnote">margin on approved budget: ${inrW(contract - g.A)} (${contract ? ((contract - g.A) / contract * 100).toFixed(1) : 0}%)</td></tr>
+<tr><td style="text-align:left">Cost — estimate</td><td>${inrW(g.E)}</td><td style="text-align:left" class="fnote">current expected cost of the heads</td></tr>
+<tr><td style="text-align:left">Cost — budget provision</td><td>${inrW(g.PV)}</td><td style="text-align:left" class="fnote">escalation and contingency</td></tr>
+<tr><td style="text-align:left">Cost — incurred till date</td><td>${inrW(g.I)}</td><td style="text-align:left" class="fnote">from the “Cost incurred till date” column of the sheet</td></tr>
+<tr><td style="text-align:left">Cost — balance to incur</td><td>${inrW(estAll - g.I)}</td><td style="text-align:left" class="fnote">estimate + provision − incurred</td></tr>
+<tr style="font-weight:700;background:#f1f4f9"><td style="text-align:left">Expected margin (contract − estimate − provision)</td><td class="${m1 < 0 ? 'bad' : 'good'}">${m1 < 0 ? '−' : ''}${inrW(Math.abs(m1))}</td><td style="text-align:left"><span class="nxb ${mk}">${m1p.toFixed(1)}% · target ${TARGET}%${mk === 'r' ? ' · below zero' : mk === 'y' ? ' · below target' : ''}</span></td></tr></tbody></table></div><div class="fnote" style="margin-top:10px">Figures are read from the finance sheet every minute and whenever you press Refresh. To change a number, edit it in the Google Sheet; to add a project, add a new tab in the same format.</div>`;
   return h;
-}
-function nxProjSummary(P) {
-  let tA = 0, tE = 0, tI = 0, tC = 0, tB = 0;
-  const rows = P.map(p => { const ts = NEX.towers.filter(t => t.projectId === p.id), c = ts.reduce((x, t) => x + t.area * t.rate, 0), T = nxTBTable(false, ts.map(t => t.id), '').tot, bl = nxBilled(p.id);
-    if (!T) return `<tr><td style="text-align:left">${esc(p.name)}</td><td colspan="8" style="text-align:left" class="fnote">${ts.length ? 'no budget loaded' : 'no tower / budget yet'}</td></tr>`;
-    const est = T.E + T.PV, m = c - est, mp = c ? m / c * 100 : 0, k = mp >= 5 ? 'g' : mp >= 0 ? 'y' : 'r'; tA += T.A; tE += est; tI += T.I; tC += c; tB += bl;
-    return `<tr data-nxgo="${esc(p.id)}" style="cursor:pointer"><td style="text-align:left"><b>${esc(p.name)}</b> <span class="fnote">${ts.length} tower${ts.length > 1 ? 's' : ''}</span></td><td>${inrW(c)}</td><td>${inrW(T.A)}</td><td>${inrW(est)}</td><td>${inrW(T.I)}</td><td>${est ? (T.I / est * 100).toFixed(0) : 0}%</td><td>${inrW(bl)}</td><td class="${m < 0 ? 'bad' : 'good'}">${m < 0 ? '−' : ''}${inrW(Math.abs(m))}</td><td><span class="nxb ${k}">${mp.toFixed(1)}%</span></td></tr>`; }).join('');
-  const m = tC - tE, mp = tC ? m / tC * 100 : 0, k = mp >= 5 ? 'g' : mp >= 0 ? 'y' : 'r';
-  return `<div class="stitle" style="margin-top:20px">Project-wise trial balance <span class="fnote">tap a project to open it</span></div><div class="box scroll"><table><thead><tr><th style="text-align:left">Project</th><th>Contract value</th><th>Approved budget</th><th>Estimate + provision</th><th>Incurred</th><th>% spent</th><th>Billed</th><th>Expected margin</th><th>Margin %</th></tr></thead><tbody>${rows}<tr style="font-weight:700;background:#f1f4f9"><td style="text-align:left">All projects</td><td>${inrW(tC)}</td><td>${inrW(tA)}</td><td>${inrW(tE)}</td><td>${inrW(tI)}</td><td>${tE ? (tI / tE * 100).toFixed(0) : 0}%</td><td>${inrW(tB)}</td><td class="${m < 0 ? 'bad' : 'good'}">${m < 0 ? '−' : ''}${inrW(Math.abs(m))}</td><td><span class="nxb ${k}">${mp.toFixed(1)}%</span></td></tr></tbody></table></div>`;
-}
-function nxImpPreview(imp) {
-  const tws = NEX.towers, P = NEX.projects;
-  const p = imp.parsed, leaf = nxLeafRows(p.rows), A = leaf.filter(r => r.level !== 'P').reduce((x, r) => x + r.approved, 0), E = leaf.filter(r => r.level !== 'P').reduce((x, r) => x + r.estimate, 0), PV = p.rows.filter(r => r.level === 'P').reduce((x, r) => x + r.estimate, 0);
-  if (!p.rows.length) return '<div class="fnote" style="color:var(--red);margin-top:8px">I could not find any budget rows. Paste the cells straight from Excel (with the Sr.No., head and amount columns).</div>';
-  const mp = P.find(q => nxHeadKey(q.name) === nxHeadKey(p.project || '')), sel = imp.proj || (mp ? mp.id : p.project ? 'NEW' : (nexTbProj !== 'ALL' && P.some(q => q.id === nexTbProj) ? nexTbProj : (P[0] ? P[0].id : 'NEW'))), exists = sel === 'NEW' ? null : tws.find(t => t.projectId === sel && nxHeadKey(t.name) === nxHeadKey(p.name || ''));
-  return `<div style="margin-top:10px"><div class="nxf"><label>Into project<select id="nxiP" class="nxin">${P.map(q => `<option value="${esc(q.id)}"${q.id === sel ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}<option value="NEW"${sel === 'NEW' ? ' selected' : ''}>＋ New project “${esc(p.project || 'Nexus project')}”</option></select></label></div><div class="fnote"><b>${esc(p.project || '')} · ${esc(p.name || '(tower name not found)')}</b> · ${esc(p.config || '')} · ${p.area != null ? p.area.toLocaleString('en-IN') + ' sqft' : 'area not found'} · rate ${p.rate != null ? '₹' + p.rate : 'not found'}</div><div class="fnote">${p.rows.length} rows read · approved ${inrW(A)} · estimate ${inrW(E)} · provision ${inrW(PV)}</div>${p.issues.map(i => `<div class="fnote" style="color:#9a6b00">⚠ ${esc(i)}</div>`).join('')}<div style="margin-top:8px" class="nxf"><label>Save as tower<input id="nxiN" class="nxin" style="width:150px" value="${esc(exists ? exists.name : (p.name ? 'Building ' + p.name.replace(/^building\s+/i, '') : ''))}"></label><span><button class="btn pri" data-nx="imp-save">${exists ? 'Replace budget of ' + esc(exists.name) : 'Create tower and import'}</button></span></div><div class="fnote" style="margin-top:4px">${exists ? 'The existing budget of this tower is replaced; incurred cost already entered is kept for heads with the same name.' : (sel === 'NEW' ? 'A new project is created (contract value = area × rate; edit it later in Projects), with this tower.' : 'A new tower is created with the area and rate shown above.')}</div><div id="nxErr" class="fnote" style="color:var(--red);margin-top:6px"></div></div>`;
 }
 document.addEventListener('click', e => { const gr = e.target.closest && e.target.closest('[data-nxgo]'); if (gr) { nexTbProj = gr.dataset.nxgo; nexTow = ''; nexTbEdit = {}; render(); window.scrollTo(0, 0); return; }
   const cb = e.target.closest && e.target.closest('[data-co]');
@@ -2003,6 +1967,7 @@ document.addEventListener('click', e => { const gr = e.target.closest && e.targe
   else if (a === 'prj-del') { const p = NEX.projects.find(x => x.id === id); if (p && confirm('Remove project ' + p.name + '? (It must have no bills.)')) nxCall('nexusProjectRemove', {id}, 'Project removed'); }
   else if (a === 'tgt-save') { const ents = Object.keys(nexTg).map(k => { const [projectId, month] = k.split('|'), t = String(nexTg[k]).trim(); return {projectId, month, target:t === '' ? '' : nxNum(t)}; }); if (ents.some(x => x.target !== '' && !isFinite(x.target))) { $('nxErr').textContent = 'A target is not a number'; return; } nxCall('nexusTargetSave', {entries:ents}, 'Billing targets saved'); }
   else if (a === 'tgt-disc') { nexTg = {}; render(); }
+  else if (a === 'tb-refresh') { nxLoadTB(false); }
   else if (a === 'tow-save') nxCall('nexusTowerSave', {tower:{id:nexTowEdit ? nexTowEdit.id : undefined, projectId:nexTbProj, name:v('nxwN'), config:v('nxwC'), area:nxNum(v('nxwA')), rate:nxNum(v('nxwR'))}}, nexTowEdit ? 'Tower updated' : 'Tower saved');
   else if (a === 'tow-edit') { nexTowEdit = NEX.towers.find(t => t.id === id); render(); window.scrollTo(0, 0); }
   else if (a === 'tow-cancel') { nexTowEdit = null; render(); }
