@@ -267,6 +267,14 @@ function build(d) {
   };
   d.targets.forEach(r => { const B = get(r.quarter, r.project, r.building); if (B) B.plan[r.month] = (B.plan[r.month] || 0) + parseFloat(r.planned); });
   d.achieved.forEach(r => { const B = get(r.quarter, r.project, r.building); if (B) B.ach[r.month] = (B.ach[r.month] || 0) + parseFloat(r.achieved); });
+  // months the PM has not entered yet: use the work done so far from the Activities list (budget × % completed)
+  const earnedBy = {};
+  ACTS.forEach(a => { if (a.removed === 'Y') return; const e = a.budget * acCredit(a.status); if (e > 0) { const k = a.month + '|' + a.project + '|' + a.building; earnedBy[k] = (earnedBy[k] || 0) + e; } });
+  Object.keys(earnedBy).forEach(k => {
+    const [m, p, b] = k.split('|'), qn = Object.keys(QMAP).find(q => QMAP[q].months.indexOf(m) >= 0); if (!qn) return;
+    const P = QMAP[qn].pi[p], B = P && P.bi[b]; if (!B || !(m in B.plan) || (m in B.ach) || ('Q' in B.ach)) return;
+    B.ach[m] = earnedBy[k]; (B.live = B.live || {})[m] = 1;
+  });
 }
 const sumv = o => Object.values(o).reduce((a, b) => a + b, 0);
 function bTot(B) {
