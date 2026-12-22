@@ -284,10 +284,11 @@ function bTot(B) {
   const plan = sumv(B.plan), has = Object.keys(B.ach).length > 0, ach = sumv(B.ach);
   let rep = 0;
   if (has) rep = ('Q' in B.ach) ? plan : Object.keys(B.ach).reduce((s, m) => s + (B.plan[m] || 0), 0);
-  return {plan, ach, has, rep};
+  const lp = B.live ? Object.keys(B.live).reduce((a, m) => a + (B.plan[m] || 0), 0) : 0;
+  return {plan, ach, has, rep, lp};
 }
 function pTot(P) { return agg(P.buildings.map(bTot)); }
-function agg(list) { return list.reduce((a, t) => ({plan:a.plan + t.plan, ach:a.ach + t.ach, has:a.has || t.has, rep:a.rep + t.rep}), {plan:0, ach:0, has:false, rep:0}); }
+function agg(list) { return list.reduce((a, t) => ({plan:a.plan + t.plan, ach:a.ach + t.ach, has:a.has || t.has, rep:a.rep + t.rep, lp:a.lp + t.lp}), {plan:0, ach:0, has:false, rep:0, lp:0}); }
 function qTot(q) { return agg(QMAP[q].projects.map(pTot)); }
 const paceOf = t => t.has ? pct(t.ach, t.rep) : null;   // achieved vs plan of the periods actually reported
 const roleOk = () => user && ['admin', 'administrator', 'pm', 'sitepm', 'projectmanager'].indexOf(String(user.role || '').toLowerCase().replace(/[^a-z]/g, '')) >= 0;
@@ -336,7 +337,7 @@ function kpis(t, extra) {
   const p = pct(t.ach, t.plan), pace = paceOf(t);
   const gap = t.plan - t.ach;
   return `<div class="kgrid">
-    <div class="kc"><div class="kl">Signed-off plan</div><div class="kv">${cr(t.plan)}</div><div class="ks">${inr(t.plan)}</div></div>
+    <div class="kc"><div class="kl">${t.lp > 0 ? 'Plan · signed-off + live sheet' : 'Signed-off plan'}</div><div class="kv">${cr(t.plan)}</div><div class="ks">${inr(t.plan)}${t.lp > 0 ? `<br><b>${cr(t.plan - t.lp)}</b> signed-off + <b>${cr(t.lp)}</b> from the live sheet` : ''}</div></div>
     <div class="kc"><div class="kl">Achieved</div><div class="kv" style="color:var(--blu)">${t.has ? cr(t.ach) : '—'}</div><div class="ks">${t.has ? inr(t.ach) : 'Nothing entered yet'}</div></div>
     <div class="kc"><div class="kl">Achieved of full plan</div><div class="kv ${cls(pace)}">${t.has ? pfmt(p) : '—'}</div><div class="ks">${t.has && t.rep < t.plan - 1 ? `Against plan of the periods reported (${cr(t.rep)}): <b>${pfmt(pace)}</b>` : 'As in the signed sheet: achieved ÷ planned'}</div></div>
     <div class="kc"><div class="kl">Gap to plan</div><div class="kv ${t.has ? (gap > 0 ? 'bad' : 'good') : 'mut'}">${t.has ? cr(Math.abs(gap)) : '—'}</div><div class="ks">${t.has ? (gap > 0 ? 'Still to achieve' : 'Ahead of plan') : ''}</div></div>
@@ -723,18 +724,19 @@ function rvExtras(A) {
 function monthSeries(pf, tw) {
   const out = [];
   VQ().forEach(qq => {
-    const Q = QMAP[qq.quarter], ms = Q.months, plan = ms.map(() => 0), ach = ms.map(() => null);
+    const Q = QMAP[qq.quarter], ms = Q.months, plan = ms.map(() => 0), lp = ms.map(() => 0), ach = ms.map(() => null);
     Q.projects.forEach(P => {
       if (pf !== 'ALL' && P.name !== pf) return;
       P.buildings.forEach(B => {
         if (tw && B.name !== tw) return;
         const mp = ms.map(m => (B.plan[m] || 0) + ('Q' in B.plan ? B.plan.Q / ms.length : 0));
+        ms.forEach((m, i) => { if (B.live && B.live[m]) lp[i] += (B.plan[m] || 0); });
         mp.forEach((v, i) => { plan[i] += v; });
         if ('Q' in B.ach) { const tot = mp.reduce((a, c) => a + c, 0); ms.forEach((m, i) => { ach[i] = (ach[i] || 0) + B.ach.Q * (tot > 0 ? mp[i] / tot : 1 / ms.length); }); }
         ms.forEach((m, i) => { if (m in B.ach) ach[i] = (ach[i] || 0) + B.ach[m]; });
       });
     });
-    ms.forEach((m, i) => out.push({m, plan:plan[i], ach:ach[i]}));
+    ms.forEach((m, i) => out.push({m, plan:plan[i], lp:lp[i], ach:ach[i]}));
   });
   return out;
 }
@@ -1128,11 +1130,11 @@ function cdModel(ser, paceOv) {                     // forecast = plan of months
   let last = -1; ser.forEach((x, i) => { if (x.ach !== null) last = i; });
   const rep = ser.filter(x => x.ach !== null), sp = rep.reduce((a, x) => a + x.plan, 0), sa = rep.reduce((a, x) => a + x.ach, 0);
   const demo = sp > 0 ? sa / sp : null, pace = (paceOv !== null && paceOv !== undefined && demo !== null) ? paceOv / 100 : demo;
-  return {demo, pace, last, rows: ser.map((x, i) => ({m:x.m, plan:x.plan, ach:x.ach, fc:(x.ach === null && i > last && pace !== null) ? x.plan * pace : null}))};
+  return {demo, pace, last, rows: ser.map((x, i) => ({m:x.m, plan:x.plan, lp:x.lp || 0, ach:x.ach, fc:(x.ach === null && i > last && pace !== null) ? x.plan * pace : null}))};
 }
 function cdTotals(rows) {
-  const t = {plan:0, ach:0, fc:0, repPlan:0, any:false};
-  rows.forEach(r => { t.plan += r.plan; if (r.ach !== null) { t.ach += r.ach; t.repPlan += r.plan; t.any = true; } if (r.fc !== null) t.fc += r.fc; });
+  const t = {plan:0, lp:0, ach:0, fc:0, repPlan:0, any:false};
+  rows.forEach(r => { t.plan += r.plan; t.lp += r.lp || 0; if (r.ach !== null) { t.ach += r.ach; t.repPlan += r.plan; t.any = true; } if (r.fc !== null) t.fc += r.fc; });
   t.close = t.ach + t.fc; return t;
 }
 const cdRows = M => { const s = cd.sel; return s ? M.rows.filter(r => s.indexOf(r.m) >= 0) : M.rows; };
@@ -1240,7 +1242,7 @@ function cdControls() {
 function cdKpi(M, rows) {
   const t = cdTotals(rows), pace = t.any && t.repPlan > 0 ? t.ach / t.repPlan * 100 : null, fp = t.plan > 0 && t.any ? t.close / t.plan * 100 : null;
   const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
-  return `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Plan', cr1(t.plan), 'For the months selected')}${tile('Achieved', t.any ? cr1(t.ach) : '—', pace !== null ? `<b>${pace.toFixed(0)}%</b> of plan so far` : 'Nothing entered yet', C_ACH)}${tile('Forecast close', t.any ? cr1(t.close) : '—', fp !== null ? `<b style="color:${pcol(fp)}">${fp.toFixed(0)}%</b> of plan${cd.pace !== null ? ' · what-if pace' : ''}` : 'Needs achieved figures', fp !== null ? pcol(fp) : '')}${tile('Pace', M.pace !== null ? (M.pace * 100).toFixed(0) + '%' : '—', cd.pace !== null ? 'What-if pace from here' : 'Delivered vs plan so far', M.pace !== null ? pcol(M.pace * 100) : '')}</div>`;
+  return `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile(t.lp > 0 ? 'Plan · signed-off + live sheet' : 'Plan', cr1(t.plan), t.lp > 0 ? `<b>${cr1(t.plan - t.lp)}</b> signed-off + <b>${cr1(t.lp)}</b> from the live sheet` : 'For the months selected')}${tile('Achieved', t.any ? cr1(t.ach) : '—', pace !== null ? `<b>${pace.toFixed(0)}%</b> of plan so far` : 'Nothing entered yet', C_ACH)}${tile('Forecast close', t.any ? cr1(t.close) : '—', fp !== null ? `<b style="color:${pcol(fp)}">${fp.toFixed(0)}%</b> of plan${cd.pace !== null ? ' · what-if pace' : ''}` : 'Needs achieved figures', fp !== null ? pcol(fp) : '')}${tile('Pace', M.pace !== null ? (M.pace * 100).toFixed(0) + '%' : '—', cd.pace !== null ? 'What-if pace from here' : 'Delivered vs plan so far', M.pace !== null ? pcol(M.pace * 100) : '')}</div>`;
 }
 function cdChart(M, rows) {
   const has = rows.some(r => r.plan > 0 || r.ach !== null);
@@ -1916,7 +1918,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Sheet decides plan + achieved · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Plan split: signed-off + live sheet · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
