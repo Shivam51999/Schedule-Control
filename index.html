@@ -1918,7 +1918,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Plan split: signed-off + live sheet · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Plan split · sheet totals checked · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -2163,8 +2163,9 @@ function acSyncBar() {
   const btn = adm ? ` <button class="btn" id="acSyncBtn" ${x && x.busy ? 'disabled' : ''}>${x && x.busy ? 'Syncing…' : 'Sync now'}</button>` : '';
   if (!x) return `<div class="qnote">Checking the Google Sheet for the latest progress…${btn}</div>`;
   if (x.ok) {
+    const nt = (x.notes || []).length ? `<br><span class="fnote" style="color:var(--acc)"><b>Sheet totals to check:</b> ${x.notes.map(esc).join(' · ')}</span>` : '';
     const sk = (x.skipped || []).length ? `<br><span class="fnote">Not read: ${esc(x.skipped.slice(0, 6).join('; '))}${x.skipped.length > 6 ? ' and ' + (x.skipped.length - 6) + ' more' : ''}</span>` : '';
-    return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}</div>`;
+    return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}${nt}</div>`;
   }
   return `<div class="qnote" style="border-color:var(--red)"><b>Could not read the Google Sheet</b> · ${esc(x.error || '')}${x.lastGood ? ' · last good sync ' + esc(String(x.lastGood).slice(11, 16)) : ''}${btn}<br><span class="fnote">Until it works, ${adm ? 'you can still type the progress here by hand.' : 'the last saved progress is shown.'}</span></div>`;
 }
