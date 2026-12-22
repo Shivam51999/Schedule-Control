@@ -172,7 +172,7 @@ footer{margin-top:36px;text-align:center;color:var(--mut);font-size:11px;letter-
 select.rsn{border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inherit;font-size:12px;max-width:190px}
 .lg select{border:1px solid var(--bd);border-radius:6px;padding:4px 8px;font:inherit;font-size:12px;margin-left:4px}
 .trlg{border:1px solid var(--bd);background:#fff;border-radius:16px;padding:3px 11px;font:inherit;font-size:12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;color:var(--txt)}.trlg.off{opacity:.45;text-decoration:line-through}.trlg i{width:10px;height:10px;border-radius:50%;display:inline-block}
-.trg{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}.trc{border:1px solid #cfe3fb;border-radius:12px;padding:10px 12px;background:linear-gradient(180deg,#fff 0%,#f6faff 100%);cursor:pointer}.trc:hover{box-shadow:0 0 0 2px rgba(0,180,255,.25)}
+.trg{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:12px}.trc{border:1px solid #cfe3fb;border-radius:12px;padding:10px 12px;cursor:pointer}.trc:hover{box-shadow:0 0 0 2px rgba(0,180,255,.25)}
 .cgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .cgrid2 label{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);font-weight:600}
 .cgrid2 input{display:block;width:100%;margin-top:3px;border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;text-align:right}
@@ -1264,6 +1264,7 @@ function cdMain(M, rows) {
 }
 // ---- Progress trend (upgraded): Achievement % · Achievement ₹ Cr · Plan ₹ Cr · month or quarter · scope + time filters · a small graph per project / tower
 const TR_COL = {ach:'#2f6fe0', plan:'#c97a0a'};
+const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
 function trPoints(rows, per) {
   if (per === 'Q') return VQ().map(q => {
     const rs = rows.filter(r => QMAP[q.quarter].months.indexOf(r.m) >= 0); if (!rs.length) return null;
@@ -1272,14 +1273,14 @@ function trPoints(rows, per) {
   }).filter(Boolean);
   return rows.map(r => ({lab:MS(r.m), sub:(r.m.slice(5, 7) === '04' || r.m.slice(5, 7) === '01') ? r.m.slice(2, 4) : '', plan:r.plan, ach:r.ach, pct:(r.ach !== null && r.plan > 0) ? r.ach / r.plan * 100 : null, fcv:r.fc, fcp:(r.fc !== null && r.plan > 0) ? r.fc / r.plan * 100 : null}));
 }
-function trChart(P, mode, small) {
+function trChart(P, mode, small, colr) {
   const n = P.length; if (!n) return '<div class="msg">No data for this selection.</div>';
-  const W = small ? 340 : 980, H = small ? 175 : 250, L = small ? 36 : 52, R = small ? 14 : 26, T = 24, B = small ? 28 : 36;
+  const W = small ? 460 : 980, H = small ? 210 : 250, L = small ? 42 : 52, R = small ? 16 : 26, T = 24, B = small ? 30 : 36;
   const val = x => mode === 'P' ? x.pct : mode === 'A' ? x.ach : x.plan, fval = x => mode === 'P' ? x.fcp : mode === 'A' ? x.fcv : null, ok = v => v !== null && v !== undefined;
   const vs = []; P.forEach(x => { if (ok(val(x))) vs.push(val(x)); if (ok(fval(x))) vs.push(fval(x)); if (mode === 'A') vs.push(x.plan); });
-  const mxv = Math.max(...vs, 0), top = mode === 'P' ? Math.max(120, Math.ceil(mxv / 20) * 20) : niceMax(Math.max(mxv, 1));
+  const mxv = Math.max(...vs, 0), top = mode === 'P' ? Math.max(120, Math.ceil(mxv / 40) * 40) : niceMax(Math.max(mxv, 1));
   const step = n > 1 ? (W - L - R) / (n - 1) : 0, X = i => n > 1 ? L + i * step : (L + W - R) / 2, Y = v => T + (H - T - B) * (1 - v / top), base = Y(0);
-  const col = mode === 'L' ? TR_COL.plan : TR_COL.ach, fmtV = v => mode === 'P' ? v.toFixed(0) + '%' : cr1(v), ax = mode === 'P' ? (v => v.toFixed(0) + '%') : (v => { const c = v / 1e7; return Number.isInteger(+c.toFixed(6)) ? c.toFixed(0) : c.toFixed(1); });
+  const col = colr || (mode === 'L' ? TR_COL.plan : TR_COL.ach), fmtV = v => mode === 'P' ? v.toFixed(0) + '%' : cr1(v), ax = mode === 'P' ? (v => v.toFixed(0) + '%') : (v => { const c = v / 1e7; return Number.isInteger(+c.toFixed(6)) ? c.toFixed(0) : c.toFixed(1); });
   const name = mode === 'P' ? 'Achievement as a percentage of plan' : mode === 'A' ? 'Achievement in crore rupees' : 'Plan in crore rupees';
   let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(name)}">`;
   for (let k = 0; k <= 4; k++) { const v = top * k / 4, y = Y(v); s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e7ebf3"/><text x="${L - 7}" y="${y + 4}" text-anchor="end" font-size="10" fill="#66728c">${ax(v)}</text>`; }
@@ -1289,11 +1290,13 @@ function trChart(P, mode, small) {
   if (mode === 'A') { const pp = P.map((x, i) => [X(i), Y(x.plan)]); if (pp.length > 1) s += `<polyline fill="none" stroke="#8f9bb8" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round" points="${pp.map(q => q.join(',')).join(' ')}"/>`; pp.forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="2.4" fill="#8f9bb8"/>`; }); }
   const A = []; P.forEach((x, i) => { if (ok(val(x))) A.push([X(i), Y(val(x)), val(x)]); });
   const F = []; if (A.length && P.some(x => ok(fval(x)))) F.push(A[A.length - 1]); P.forEach((x, i) => { if (ok(fval(x))) F.push([X(i), Y(fval(x)), fval(x)]); });
+  s += colr ? '<g opacity=".78">' : '<g>';
   if (mode === 'L' && A.length > 1) s += `<polygon fill="rgba(201,122,10,.10)" points="${A[0][0]},${base} ${A.map(q => q[0] + ',' + q[1]).join(' ')} ${A[A.length - 1][0]},${base}"/>`;
   if (F.length > 1) s += `<polyline fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="6 4" points="${F.map(q => q[0] + ',' + q[1]).join(' ')}"/>`;
   if (A.length > 1) s += `<polyline fill="none" stroke="${col}" stroke-width="${small ? 2.2 : 2.6}" stroke-linejoin="round" stroke-linecap="round" points="${A.map(q => q[0] + ',' + q[1]).join(' ')}"/>`;
   A.forEach((q, i) => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="${small ? 3.4 : 4}" fill="${col}" stroke="#fff" stroke-width="2"/>`; if (!small || i === A.length - 1) s += `<text x="${Math.min(W - R - 2, Math.max(L, q[0]))}" y="${q[1] - 9}" text-anchor="middle" font-size="${small ? 10 : 10.5}" font-weight="700" fill="${col}" stroke="#fff" stroke-width="3.5" paint-order="stroke">${esc(fmtV(q[2]))}</text>`; });
   F.slice(A.length ? 1 : 0).forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="${small ? 3.2 : 3.8}" fill="#fff" stroke="${col}" stroke-width="2"/>`; });
+  s += '</g>';
   P.forEach((x, i) => { const tip = x.lab + (x.sub ? ' (' + x.sub + ')' : '') + '\nPlan ' + cr1(x.plan) + (ok(x.ach) ? '\nAchieved ' + cr1(x.ach) + (ok(x.pct) ? ' (' + x.pct.toFixed(0) + '% of plan' + (x.pct !== null && x.plan > 0 && x.ach / x.plan * 100 < x.pct - 0.5 ? ' reported' : '') + ')' : '') : ok(x.fcv) ? '\nForecast ' + cr1(x.fcv) + (ok(x.fcp) ? ' (' + x.fcp.toFixed(0) + '% of plan)' : '') : '\nNot entered');
     s += `<rect x="${X(i) - Math.max(step, 24) / 2}" y="${T - 8}" width="${Math.max(step, 24)}" height="${H - T - B + 8}" fill="transparent" data-tip="${esc(tip)}"/>`; });
   return s + '</svg>';
@@ -1317,7 +1320,7 @@ function trMulti(S, mode) {
   const ref = S.find(x => x.pts.length); if (!ref) return '<div class="msg">No data for this selection.</div>';
   const n = ref.pts.length, W = 980, H = 300, L = 52, R = 24, T = 20, B = 36, vs = [];
   vis.forEach(se => se.pts.forEach(x => { if (ok(val(x))) vs.push(val(x)); if (ok(fval(x))) vs.push(fval(x)); }));
-  const mxv = Math.max(...vs, 0), top = mode === 'P' ? Math.max(120, Math.ceil(mxv / 20) * 20) : niceMax(Math.max(mxv, 1));
+  const mxv = Math.max(...vs, 0), top = mode === 'P' ? Math.max(120, Math.ceil(mxv / 40) * 40) : niceMax(Math.max(mxv, 1));
   const step = n > 1 ? (W - L - R) / (n - 1) : 0, X = i => n > 1 ? L + i * step : (L + W - R) / 2, Y = v => T + (H - T - B) * (1 - v / top);
   const fmtV = v => mode === 'P' ? v.toFixed(0) + '%' : cr1(v), ax = mode === 'P' ? (v => v.toFixed(0) + '%') : (v => { const c = v / 1e7; return Number.isInteger(+c.toFixed(6)) ? c.toFixed(0) : c.toFixed(1); });
   let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="All selected lines on one graph">`;
@@ -1347,21 +1350,22 @@ function trTable(P, per, mode) {
   return `<div class="fnote" style="margin:12px 0 6px">${per === 'Q' ? 'Quarter comparison' : 'Month comparison'} <span>· same filters as the graph</span></div><div class="box scroll"><table><thead><tr><th>${per === 'Q' ? 'Quarter' : 'Month'}</th><th>Plan</th><th>Achieved</th><th>Gap</th><th>% of plan</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${inr(tp)}</td><td>${tr ? inr(ta) : '—'}</td><td>${tr ? inr(Math.abs(tr - ta)) + (tr > ta ? ' short' : ' ahead') : '—'}</td><td>${tr ? pfmt(ta / tr * 100) : '—'}</td></tr></tfoot></table></div>`;
 }
 function cdTrend(M, rows) {
-  const per = cd.tp || 'M', mode = cd.tm || 'P', view = cd.tv || 'C', b = (k, v, t, cur) => `<button class="${cur === v ? 'on' : ''}" data-${k}="${v}">${t}</button>`;
+  const per = cd.tp || 'M', mode = cd.tm || 'P', view = (cd.tvL && cd.tvL[cd.level]) || (cd.level === 'PROJECT' ? 'S' : 'C'), b = (k, v, t, cur) => `<button class="${cur === v ? 'on' : ''}" data-${k}="${v}">${t}</button>`;
   const lg = mode === 'P' ? `<span><i class="ln" style="border-top:3px solid ${TR_COL.ach}"></i>Achievement %</span><span><i class="ln" style="border-top:2px dashed ${TR_COL.ach}"></i>Forecast</span><span><i class="ln" style="border-top:1px dashed #66728c"></i>Plan = 100%</span>`
     : mode === 'A' ? `<span><i class="ln" style="border-top:3px solid ${TR_COL.ach}"></i>Achievement</span><span><i class="ln" style="border-top:2px dashed ${TR_COL.ach}"></i>Forecast</span><span><i class="ln" style="border-top:2px dotted #8f9bb8"></i>Plan</span>`
     : `<span><i class="ln" style="border-top:3px solid ${TR_COL.plan}"></i>Plan</span>`;
   const mainPts = trPoints(rows, per);
   let h = `<div class="stitle">Progress trend <span class="fnote">${mode === 'P' ? 'Achievement as % of plan' : mode === 'A' ? 'Achievement in ₹ Cr' : 'Plan in ₹ Cr'} · ${per === 'Q' ? 'quarter by quarter' : 'month by month'} · dashed = forecast · filters below apply to every graph here</span></div><div class="box pad neon">${trScopeBar()}
     <div class="cdbar" style="margin-bottom:6px"><div class="seg">${b('cdtmode', 'P', 'Achievement %', mode)}${b('cdtmode', 'A', 'Achievement ₹ Cr', mode)}${b('cdtmode', 'L', 'Plan ₹ Cr', mode)}</div><div class="seg">${b('cdtper', 'M', 'Month by month', per)}${b('cdtper', 'Q', 'Quarter by quarter', per)}</div><span class="lg" style="margin:0 0 0 auto">${lg}</span></div>
+    <div class="jhd" style="margin-top:6px"><b style="font-size:15px">${cd.level === 'DEPT' ? 'Engineering department' : esc(cd.project) + (cd.level === 'TOWER' ? ' · ' + esc(towLabel(cd.tower)) : ' · whole project')}</b><span>${(() => { const t = cdTotals(rows), pc = (t.any && t.repPlan > 0) ? t.ach / t.repPlan * 100 : null; return pc === null ? 'not reported' : pc.toFixed(0) + '% of plan so far'; })()}</span></div>
     ${trChart(mainPts, mode, false)}${trTable(mainPts, per, mode)}`;
   if (cd.level !== 'TOWER') {
     const items = (cd.level === 'DEPT' ? projNames().map(p => ({lab:p, key:'P|' + p, pf:p, tw:null})) : towersOf(cd.project).map(x => ({lab:towLabel(x), key:'T|' + x, pf:cd.project, tw:x}))).map((it, i) => Object.assign(it, {c:TR_PAL[i % TR_PAL.length]}));
     const S = items.map(it => { const rr = cdRows(cdModel(monthSeries(it.pf, it.tw), null)); return Object.assign({}, it, {rr, pts:rr.some(r => r.plan > 0 || r.ach !== null) ? trPoints(rr, per) : []}); }).filter(x => x.pts.length);
-    h += `<div class="stitle" style="margin-top:18px">${cd.level === 'DEPT' ? 'All projects together' : 'All towers of ' + esc(cd.project) + ' together'} <span class="fnote">${view === 'C' ? 'one graph, one line each' : 'one small graph each · click a graph to drill in'}</span></div><div class="cdbar" style="margin-bottom:4px"><div class="seg">${b('cdtv', 'C', 'One graph', view)}${b('cdtv', 'S', 'Separate graphs', view)}</div></div>`;
+    h += `<div class="stitle" style="margin-top:18px">${cd.level === 'DEPT' ? (view === 'C' ? 'All projects together' : 'Project by project') : (view === 'C' ? 'All towers of ' + esc(cd.project) + ' together' : 'Towers of ' + esc(cd.project))} <span class="fnote">${view === 'C' ? 'one graph, one line each' : 'a graph for each, tinted by colour · click one to drill in'}</span></div><div class="cdbar" style="margin-bottom:4px"><div class="seg">${b('cdtv', 'C', 'One graph', view)}${b('cdtv', 'S', 'Separate graphs', view)}</div></div>`;
     if (!S.length) h += '<div class="mut" style="font-size:13px">No plan or achieved cost for this selection.</div>';
     else if (view === 'C') h += trMulti(S, mode);
-    else h += `<div class="trg">${S.map(it => { const t = cdTotals(it.rr), pace = (t.any && t.repPlan > 0) ? t.ach / t.repPlan * 100 : null; return `<div class="trc" data-cdp="${esc(it.key)}"><div class="jhd"><b>${esc(it.lab)}</b><span class="${cls(pace)}">${pace === null ? 'not reported' : pace.toFixed(0) + '% of plan'}</span></div>${trChart(it.pts, mode, true)}</div>`; }).join('')}</div>`;
+    else h += `<div class="trg">${S.map(it => { const t = cdTotals(it.rr), pace = (t.any && t.repPlan > 0) ? t.ach / t.repPlan * 100 : null; return `<div class="trc" data-cdp="${esc(it.key)}" style="background:${hexA(it.c, .09)};border-color:${hexA(it.c, .38)}"><div class="jhd"><b style="display:flex;gap:7px;align-items:center"><i class="sgd" style="background:${it.c};margin:0"></i>${esc(it.lab)}</b><span class="${cls(pace)}">${pace === null ? 'not reported' : pace.toFixed(0) + '% of plan'}</span></div>${trChart(it.pts, mode, true, it.c)}</div>`; }).join('')}</div>`;
   }
   return h + '</div>';
 }
@@ -1467,7 +1471,7 @@ $('app').addEventListener('click', e => {
   else if (d.cdreset) cd.pace = null;
   else if (d.cdtmode) cd.tm = d.cdtmode;
   else if (d.cdtper) cd.tp = d.cdtper;
-  else if (d.cdtv) cd.tv = d.cdtv;
+  else if (d.cdtv) { cd.tvL = cd.tvL || {}; cd.tvL[cd.level] = d.cdtv; }
   else if (d.trhide) { cd.trHide = cd.trHide || {}; if (cd.trHide[d.trhide]) delete cd.trHide[d.trhide]; else cd.trHide[d.trhide] = 1; }
   else if (d.cdqm) { const ms = QMAP[d.cdqm].months; let cur = cd.sel ? cd.sel.slice() : []; if (ms.every(m => cur.indexOf(m) >= 0)) cur = cur.filter(m => ms.indexOf(m) < 0); else ms.forEach(m => { if (cur.indexOf(m) < 0) cur.push(m); }); cd.sel = cur.length ? cur : null; }
   cdRefresh();
@@ -1904,7 +1908,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Trend: quarter compare + one graph · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Trend: tower graphs · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
