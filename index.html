@@ -278,6 +278,22 @@ function build(d) {
     const B = get(qn, p, b); if (!B || ('Q' in B.ach)) return;   // a whole-quarter figure typed by hand is left alone
     B.plan[m] = sheetBy[k].plan; B.ach[m] = sheetBy[k].earn; (B.live = B.live || {})[m] = 1;
   });
+  // where the sheet's own Total row differs from the sum of its lines, follow the Total row (that is the figure on the sheet's Summary)
+  if (ACSYNC && ACSYNC.ok) (ACSYNC.adj || []).forEach(j => {
+    const qn = Object.keys(QMAP).find(q => QMAP[q].months.indexOf(j.month) >= 0), P = qn && QMAP[qn].pi[j.project], B = P && P.bi[j.building];
+    if (!B || !(B.live && B.live[j.month])) return;
+    B.plan[j.month] = Math.max(0, B.plan[j.month] + (j.plan || 0)); B.ach[j.month] = Math.max(0, B.ach[j.month] + (j.ach || 0));
+  });
+  // a month that comes from the sheet is the sheet's alone: a tower the sheet does not list for that month carries no plan and no achieved there
+  ZEROED = [];
+  if (!(ACSYNC && !ACSYNC.ok)) {
+    const liveM = {}; Object.keys(sheetBy).forEach(k => { liveM[k.split('|')[0]] = 1; });
+    Object.keys(QMAP).forEach(qn => QMAP[qn].projects.forEach(P => P.buildings.forEach(B => Object.keys(liveM).forEach(m => {
+      if (QMAP[qn].months.indexOf(m) < 0 || (B.live && B.live[m]) || ('Q' in B.ach)) return;
+      if (B.plan[m]) ZEROED.push(P.name + ' ' + B.name + ' (' + mlabel(m) + ', ' + cr1(B.plan[m]) + ')');
+      B.plan[m] = 0; delete B.ach[m];
+    }))));
+  }
 }
 const sumv = o => Object.values(o).reduce((a, b) => a + b, 0);
 function bTot(B) {
@@ -1918,7 +1934,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Plan split · sheet totals checked · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Dec plan = sheet only · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -2140,7 +2156,7 @@ document.addEventListener('change', e => { const id = e.target && e.target.id; i
   if (id === 'nxtP' || id === 'nxtT' || id === 'nxtM') { if (Object.keys(nexTbEdit).length && !confirm('You have unsaved entries. Discard them?')) { render(); return; } nexTbEdit = {}; nexImp = null; if (id === 'nxtP') { nexTbProj = e.target.value; nexTow = nexTbProj === 'ALL' ? 'ALL' : ''; } else if (id === 'nxtT') nexTow = e.target.value; else nexTbMonth = e.target.value; render(); return; }
   if (e.target && e.target.id === 'nxFilt') { nexProj = e.target.value; nexBillEdit = null; render(); } else if (e.target && e.target.id === 'nxbP' && !nexBillEdit) { const n = NEX.bills.filter(b => b.projectId === e.target.value).length + 1; $('nxbN').value = 'RA-' + n; } });
 // ─── LIVE ACTIVITIES FROM THE GOOGLE SHEET ───────────────────────
-let ACSYNC = null, acSyncBusy = false;
+let ACSYNC = null, acSyncBusy = false, ZEROED = [];
 const acLive = () => !!(ACSYNC && ACSYNC.ok);
 async function actSyncNow(force, manual) {
   if (!user || acSyncBusy) return; acSyncBusy = true;
@@ -2163,9 +2179,10 @@ function acSyncBar() {
   const btn = adm ? ` <button class="btn" id="acSyncBtn" ${x && x.busy ? 'disabled' : ''}>${x && x.busy ? 'Syncing…' : 'Sync now'}</button>` : '';
   if (!x) return `<div class="qnote">Checking the Google Sheet for the latest progress…${btn}</div>`;
   if (x.ok) {
-    const nt = (x.notes || []).length ? `<br><span class="fnote" style="color:var(--acc)"><b>Sheet totals to check:</b> ${x.notes.map(esc).join(' · ')}</span>` : '';
+    const nt = (x.notes || []).length ? `<br><span class="fnote" style="color:var(--acc)"><b>Where the sheet's Total row differs from its lines (the page follows the Total row):</b> ${x.notes.map(esc).join(' · ')}</span>` : '';
+    const zr = ZEROED.length ? `<br><span class="fnote">Signed-off plan not counted, because the sheet does not list these towers: ${esc(ZEROED.slice(0, 8).join('; '))}${ZEROED.length > 8 ? ' and ' + (ZEROED.length - 8) + ' more' : ''}</span>` : '';
     const sk = (x.skipped || []).length ? `<br><span class="fnote">Not read: ${esc(x.skipped.slice(0, 6).join('; '))}${x.skipped.length > 6 ? ' and ' + (x.skipped.length - 6) + ' more' : ''}</span>` : '';
-    return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}${nt}</div>`;
+    return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}${nt}${zr}</div>`;
   }
   return `<div class="qnote" style="border-color:var(--red)"><b>Could not read the Google Sheet</b> · ${esc(x.error || '')}${x.lastGood ? ' · last good sync ' + esc(String(x.lastGood).slice(11, 16)) : ''}${btn}<br><span class="fnote">Until it works, ${adm ? 'you can still type the progress here by hand.' : 'the last saved progress is shown.'}</span></div>`;
 }
