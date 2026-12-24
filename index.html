@@ -276,22 +276,31 @@ function build(d) {
   Object.keys(sheetBy).forEach(k => {
     const [m, p, b] = k.split('|'), qn = Object.keys(QMAP).find(q => QMAP[q].months.indexOf(m) >= 0); if (!qn) return;
     const B = get(qn, p, b); if (!B || ('Q' in B.ach)) return;   // a whole-quarter figure typed by hand is left alone
-    B.ach[m] = sheetBy[k].earn; (B.live = B.live || {})[m] = 1;   // the PLAN stays as signed off; only the achieved comes from the sheet
+    B.plan[m] = sheetBy[k].plan; B.ach[m] = sheetBy[k].earn; (B.live = B.live || {})[m] = 1;
   });
   // where the sheet's own Total row differs from the sum of its lines, follow the Total row (that is the figure on the sheet's Summary)
   if (ACSYNC && ACSYNC.ok) (ACSYNC.adj || []).forEach(j => {
     const qn = Object.keys(QMAP).find(q => QMAP[q].months.indexOf(j.month) >= 0), P = qn && QMAP[qn].pi[j.project], B = P && P.bi[j.building];
     if (!B || !(B.live && B.live[j.month])) return;
-    B.ach[j.month] = Math.max(0, B.ach[j.month] + (j.ach || 0));
+    B.plan[j.month] = Math.max(0, B.plan[j.month] + (j.plan || 0)); B.ach[j.month] = Math.max(0, B.ach[j.month] + (j.ach || 0));
   });
+  // a month that comes from the sheet is the sheet's alone: a tower the sheet does not list for that month carries no plan and no achieved there
   ZEROED = [];
+  if (!(ACSYNC && !ACSYNC.ok)) {
+    const liveM = {}; Object.keys(sheetBy).forEach(k => { liveM[k.split('|')[0]] = 1; });
+    Object.keys(QMAP).forEach(qn => QMAP[qn].projects.forEach(P => P.buildings.forEach(B => Object.keys(liveM).forEach(m => {
+      if (QMAP[qn].months.indexOf(m) < 0 || (B.live && B.live[m]) || ('Q' in B.ach)) return;
+      if (B.plan[m]) ZEROED.push(P.name + ' ' + B.name + ' (' + mlabel(m) + ', ' + cr1(B.plan[m]) + ')');
+      B.plan[m] = 0; delete B.ach[m];
+    }))));
+  }
 }
 const sumv = o => Object.values(o).reduce((a, b) => a + b, 0);
 function bTot(B) {
   const plan = sumv(B.plan), has = Object.keys(B.ach).length > 0, ach = sumv(B.ach);
   let rep = 0;
   if (has) rep = ('Q' in B.ach) ? plan : Object.keys(B.ach).reduce((s, m) => s + (B.plan[m] || 0), 0);
-  const lp = 0;   // the plan is always the signed-off plan
+  const lp = B.live ? Object.keys(B.live).reduce((a, m) => a + (B.plan[m] || 0), 0) : 0;
   return {plan, ach, has, rep, lp};
 }
 function pTot(P) { return agg(P.buildings.map(bTot)); }
@@ -737,7 +746,7 @@ function monthSeries(pf, tw) {
       P.buildings.forEach(B => {
         if (tw && B.name !== tw) return;
         const mp = ms.map(m => (B.plan[m] || 0) + ('Q' in B.plan ? B.plan.Q / ms.length : 0));
-        ms.forEach((m, i) => {  });
+        ms.forEach((m, i) => { if (B.live && B.live[m]) lp[i] += (B.plan[m] || 0); });
         mp.forEach((v, i) => { plan[i] += v; });
         if ('Q' in B.ach) { const tot = mp.reduce((a, c) => a + c, 0); ms.forEach((m, i) => { ach[i] = (ach[i] || 0) + B.ach.Q * (tot > 0 ? mp[i] / tot : 1 / ms.length); }); }
         ms.forEach((m, i) => { if (m in B.ach) ach[i] = (ach[i] || 0) + B.ach[m]; });
@@ -1367,23 +1376,30 @@ function trTable(P, per, mode) {
     return `<tr><td>${esc(x.lab)}${x.sub ? ' <span class="fnote">' + esc(x.sub) + '</span>' : ''}</td><td>${inr(x.plan)}</td><td>${x.ach !== null && x.ach !== undefined ? inr(x.ach) : '<span class="mut">—</span>'}</td><td>${gap === null ? '<span class="mut">—</span>' : `<span class="${gap > 0 ? 'bad' : 'good'}">${inr(Math.abs(gap))}${gap > 0 ? ' short' : ' ahead'}</span>`}</td><td class="${cls(x.pct)}">${pfmt(x.pct)}</td></tr>`; }).join('');
   return `<div class="fnote" style="margin:12px 0 6px">${per === 'Q' ? 'Quarter comparison' : 'Month comparison'} <span>· same filters as the graph</span></div><div class="box scroll"><table><thead><tr><th>${per === 'Q' ? 'Quarter' : 'Month'}</th><th>Plan</th><th>Achieved</th><th>Gap</th><th>% of plan</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${inr(tp)}</td><td>${tr ? inr(ta) : '—'}</td><td>${tr ? inr(Math.abs(tr - ta)) + (tr > ta ? ' short' : ' ahead') : '—'}</td><td>${tr ? pfmt(ta / tr * 100) : '—'}</td></tr></tfoot></table></div>`;
 }
+// which faint lines are shown: cd.trSel = null means all; otherwise {key:1}. The last choice is remembered in this browser, per screen (department, or each project).
+function trScope() { return cd.level === 'DEPT' ? 'DEPT' : 'P|' + cd.project; }
+function trSave() { try { const k = 'et_trsel_' + (user && user.id), m = JSON.parse(localStorage.getItem(k) || '{}'); m[trScope()] = cd.trSel ? Object.keys(cd.trSel) : 'ALL'; localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} }
+function trLoad() { try { const m = JSON.parse(localStorage.getItem('et_trsel_' + (user && user.id)) || '{}'), v = m[trScope()]; cd.trSel = Array.isArray(v) ? v.reduce((o, x) => (o[x] = 1, o), {}) : null; } catch (e) { cd.trSel = null; } }
 function cdTrend(M, rows) {
+  if (cd.trScope !== trScope()) { cd.trScope = trScope(); trLoad(); }
   const per = cd.tp || 'M', mode = cd.tm || 'P',  b = (k, v, t, cur) => `<button class="${cur === v ? 'on' : ''}" data-${k}="${v}">${t}</button>`;
   const lg = mode === 'P' ? `<span><i class="ln" style="border-top:3px solid ${TR_COL.ach}"></i>Achievement %</span><span><i class="ln" style="border-top:2px dashed ${TR_COL.ach}"></i>Forecast</span><span><i class="ln" style="border-top:1px dashed #66728c"></i>Plan = 100%</span>`
     : mode === 'A' ? `<span><i class="ln" style="border-top:3px solid ${TR_COL.ach}"></i>Achievement</span><span><i class="ln" style="border-top:2px dashed ${TR_COL.ach}"></i>Forecast</span><span><i class="ln" style="border-top:2px dotted #8f9bb8"></i>Plan</span>`
     : `<span><i class="ln" style="border-top:3px solid ${TR_COL.plan}"></i>Plan</span>`;
-  const mainPts = trPoints(rows, per), hide = cd.trHide || {};
+  const mainPts = trPoints(rows, per), shown = x => !cd.trSel || !!cd.trSel[x.key];
   let S = [];
+  cd.trKeys = [];
   if (cd.level !== 'TOWER') {
     const items = (cd.level === 'DEPT' ? projNames().map(p => ({lab:p, key:'P|' + p, pf:p, tw:null})) : towersOf(cd.project).map(x => ({lab:towLabel(x), key:'T|' + x, pf:cd.project, tw:x}))).map((it, i) => Object.assign(it, {c:TR_PAL[i % TR_PAL.length]}));
     S = items.map(it => { const rr = cdRows(cdModel(monthSeries(it.pf, it.tw), null)); return Object.assign({}, it, {pts:rr.some(r => r.plan > 0 || r.ach !== null) ? trPoints(rr, per) : []}); }).filter(x => x.pts.length);
   }
+  cd.trKeys = S.map(x => x.key);
   const t0 = cdTotals(rows), pc0 = (t0.any && t0.repPlan > 0) ? t0.ach / t0.repPlan * 100 : null;
   let h = `<div class="stitle">Progress trend <span class="fnote">${mode === 'P' ? 'Achievement as % of plan' : mode === 'A' ? 'Achievement in ₹ Cr' : 'Plan in ₹ Cr'} · ${per === 'Q' ? 'quarter by quarter' : 'month by month'} · dashed = forecast · filters below apply to the graph and its table</span></div><div class="box pad neon">${trScopeBar()}
     <div class="cdbar" style="margin-bottom:6px"><div class="seg">${b('cdtmode', 'P', 'Achievement %', mode)}${b('cdtmode', 'A', 'Achievement ₹ Cr', mode)}${b('cdtmode', 'L', 'Plan ₹ Cr', mode)}</div><div class="seg">${b('cdtper', 'M', 'Month by month', per)}${b('cdtper', 'Q', 'Quarter by quarter', per)}</div><span class="lg" style="margin:0 0 0 auto">${lg}</span></div>
     <div class="jhd" style="margin-top:6px"><b style="font-size:15px">${cd.level === 'DEPT' ? 'Engineering department' : esc(cd.project) + (cd.level === 'TOWER' ? ' · ' + esc(towLabel(cd.tower)) : ' · whole project')}</b><span>${pc0 === null ? 'not reported' : pc0.toFixed(0) + '% of plan so far'}</span></div>`;
-  if (S.length) h += `<div class="mbar" style="margin:2px 0 0"><span class="fnote">Faint lines · ${cd.level === 'DEPT' ? 'projects' : 'towers of ' + esc(cd.project)} · click a name to hide or show</span>${S.map(se => `<button class="trlg${hide[se.key] ? ' off' : ''}" data-trhide="${esc(se.key)}"><i style="background:${se.c};opacity:.6"></i>${esc(se.lab)}</button>`).join('')}</div>`;
-  h += `${trChart(mainPts, mode, false, null, S.filter(se => !hide[se.key]))}${trTable(mainPts, per, mode)}`;
+  if (S.length) h += `<div class="mbar" style="margin:2px 0 0"><span class="fnote">Faint lines · ${cd.level === 'DEPT' ? 'projects' : 'towers of ' + esc(cd.project)} · click a name to show or hide · your choice is remembered</span><button class="trlg${cd.trSel ? ' off' : ''}" data-trall="1"><b>All</b></button><button class="trlg${cd.trSel && !Object.keys(cd.trSel).length ? '' : ' off'}" data-trall="0"><b>None</b></button>${S.map(se => `<button class="trlg${shown(se) ? '' : ' off'}" data-trhide="${esc(se.key)}"><i style="background:${se.c};opacity:.6"></i>${esc(se.lab)}</button>`).join('')}</div>`;
+  h += `${trChart(mainPts, mode, false, null, S.filter(shown))}${trTable(mainPts, per, mode)}`;
   return h + '</div>';
 }
 function cdRank(M) {
@@ -1474,7 +1490,7 @@ function cdToggleMonth(m) { const all = fyMonths(); let s = cd.sel ? cd.sel.slic
 $('app').addEventListener('click', e => {
   const go = e.target.closest('[data-cdgo]');
   if (go) { cd.level = 'PROJECT'; cd.project = go.dataset.cdgo; cd.tower = null; cdRefresh(); const r = $('cdRoot'); if (r) r.scrollIntoView({behavior:'smooth'}); return; }
-  const b = e.target.closest('[data-cdl],[data-cdv],[data-cdq],[data-cdm],[data-cdp],[data-cdr],[data-cdrs],[data-cdreset],[data-cdx],[data-cdtp],[data-cdtmode],[data-cdtper],[data-cdtv],[data-cdqm],[data-trhide]'); if (!b || !$('cdRoot')) return;
+  const b = e.target.closest('[data-cdl],[data-cdv],[data-cdq],[data-cdm],[data-cdp],[data-cdr],[data-cdrs],[data-cdreset],[data-cdx],[data-cdtp],[data-cdtmode],[data-cdtper],[data-cdtv],[data-cdqm],[data-trhide],[data-trall]'); if (!b || !$('cdRoot')) return;
   const d = b.dataset;
   if (d.cdl) { cd.level = d.cdl; if (cd.level === 'DEPT') { cd.project = null; cd.tower = null; } else if (cd.level === 'PROJECT') cd.tower = null; }
   else if (d.cdx) { cd.open = cd.open || {}; cd.open[d.cdx] = !cd.open[d.cdx]; }
@@ -1489,7 +1505,8 @@ $('app').addEventListener('click', e => {
   else if (d.cdtmode) cd.tm = d.cdtmode;
   else if (d.cdtper) cd.tp = d.cdtper;
   else if (d.cdtv) { cd.tvL = cd.tvL || {}; cd.tvL[cd.level] = d.cdtv; }
-  else if (d.trhide) { cd.trHide = cd.trHide || {}; if (cd.trHide[d.trhide]) delete cd.trHide[d.trhide]; else cd.trHide[d.trhide] = 1; }
+  else if (d.trall !== undefined) { cd.trSel = d.trall === '1' ? null : {}; trSave(); }
+  else if (d.trhide) { const sel = cd.trSel || (cd.trKeys || []).reduce((o, x) => (o[x] = 1, o), {}); if (sel[d.trhide]) delete sel[d.trhide]; else sel[d.trhide] = 1; cd.trSel = (cd.trKeys || []).every(x => sel[x]) ? null : sel; trSave(); }
   else if (d.cdqm) { const ms = QMAP[d.cdqm].months; let cur = cd.sel ? cd.sel.slice() : []; if (ms.every(m => cur.indexOf(m) >= 0)) cur = cur.filter(m => ms.indexOf(m) < 0); else ms.forEach(m => { if (cur.indexOf(m) < 0) cur.push(m); }); cd.sel = cur.length ? cur : null; }
   cdRefresh();
 });
@@ -1925,7 +1942,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 22 Dec · Plan locked to signed-off · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 24 Dec · Trend remembers selection · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -2170,7 +2187,7 @@ function acSyncBar() {
   const btn = adm ? ` <button class="btn" id="acSyncBtn" ${x && x.busy ? 'disabled' : ''}>${x && x.busy ? 'Syncing…' : 'Sync now'}</button>` : '';
   if (!x) return `<div class="qnote">Checking the Google Sheet for the latest progress…${btn}</div>`;
   if (x.ok) {
-    const ntA = (x.notes || []).filter(n => /achieved —/.test(n)), nt = ntA.length ? `<br><span class="fnote" style="color:var(--acc)"><b>Where the sheet's Total row differs from its lines (achieved follows the Total row):</b> ${ntA.map(esc).join(' · ')}</span>` : '';
+    const nt = (x.notes || []).length ? `<br><span class="fnote" style="color:var(--acc)"><b>Where the sheet's Total row differs from its lines (the page follows the Total row):</b> ${x.notes.map(esc).join(' · ')}</span>` : '';
     const zr = ZEROED.length ? `<br><span class="fnote">Signed-off plan not counted, because the sheet does not list these towers: ${esc(ZEROED.slice(0, 8).join('; '))}${ZEROED.length > 8 ? ' and ' + (ZEROED.length - 8) + ' more' : ''}</span>` : '';
     const sk = (x.skipped || []).length ? `<br><span class="fnote">Not read: ${esc(x.skipped.slice(0, 6).join('; '))}${x.skipped.length > 6 ? ' and ' + (x.skipped.length - 6) + ' more' : ''}</span>` : '';
     return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}${nt}${zr}</div>`;
