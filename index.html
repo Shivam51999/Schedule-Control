@@ -256,6 +256,8 @@ async function api(action, payload) {
 
 // ─── DATA MODEL ──────────────────────────────────────────────────
 // QMAP[q] = {meta, months[], projects:[{name, buildings:[{name, plan:{m:n}, ach:{m:n}}]}]}
+// a heading row named 'Out of plan work' (or Extra / Unplanned) in the sheet tab marks work that was not planned: it counts as achieved but never raises the target
+const acXtra = a => /out[\s-]*of[\s-]*plan|unplanned|extra\s*work/i.test(String((a && a.grp) || ''));
 function build(d) {
   DATA = d; QMAP = {};
   ACTS = (d.activities || []).map(r => ({id:r.id, month:r.month, project:r.project, building:r.building, grp:r.grp, activity:r.activity, sub:r.sub, planned:r.plannedTxt, budget:+r.budget || 0, seq:+r.seq || 0, status:(r.status === null || r.status === undefined) ? '' : String(r.status), statusOn:r.statusOn, statusBy:r.statusBy})).sort((a, b) => a.seq - b.seq);
@@ -272,11 +274,11 @@ function build(d) {
   // months that come from the Activities list (the Google Sheet): the sheet decides BOTH the plan and the achieved of each tower.
   // plan = sum of the lines' budgets, achieved = budget × % completed, so this page matches the sheet's Dec Target / Achieved Cost.
   const sheetBy = {};
-  ACTS.forEach(a => { if (a.removed === 'Y') return; const k = a.month + '|' + a.project + '|' + a.building; const t = sheetBy[k] || (sheetBy[k] = {plan:0, earn:0}); t.plan += a.budget; t.earn += a.budget * acCredit(a.status); });
+  ACTS.forEach(a => { if (a.removed === 'Y') return; const k = a.month + '|' + a.project + '|' + a.building; const t = sheetBy[k] || (sheetBy[k] = {plan:0, earn:0, xo:0}), e = a.budget * acCredit(a.status); if (acXtra(a)) t.xo += e; else t.plan += a.budget; t.earn += e; });
   Object.keys(sheetBy).forEach(k => {
     const [m, p, b] = k.split('|'), qn = Object.keys(QMAP).find(q => QMAP[q].months.indexOf(m) >= 0); if (!qn) return;
     const B = get(qn, p, b); if (!B || ('Q' in B.ach)) return;   // a whole-quarter figure typed by hand is left alone
-    B.plan[m] = sheetBy[k].plan; B.ach[m] = sheetBy[k].earn; (B.live = B.live || {})[m] = 1;
+    B.plan[m] = sheetBy[k].plan; B.ach[m] = sheetBy[k].earn; (B.live = B.live || {})[m] = 1; if (sheetBy[k].xo > 0) (B.extra = B.extra || {})[m] = sheetBy[k].xo;
   });
   // where the sheet's own Total row differs from the sum of its lines, follow the Total row (that is the figure on the sheet's Summary)
   if (ACSYNC && ACSYNC.ok) (ACSYNC.adj || []).forEach(j => {
@@ -301,10 +303,11 @@ function bTot(B) {
   let rep = 0;
   if (has) rep = ('Q' in B.ach) ? plan : Object.keys(B.ach).reduce((s, m) => s + (B.plan[m] || 0), 0);
   const lp = B.live ? Object.keys(B.live).reduce((a, m) => a + (B.plan[m] || 0), 0) : 0;
-  return {plan, ach, has, rep, lp};
+  const xo = B.extra ? sumv(B.extra) : 0;
+  return {plan, ach, has, rep, lp, xo};
 }
 function pTot(P) { return agg(P.buildings.map(bTot)); }
-function agg(list) { return list.reduce((a, t) => ({plan:a.plan + t.plan, ach:a.ach + t.ach, has:a.has || t.has, rep:a.rep + t.rep, lp:a.lp + t.lp}), {plan:0, ach:0, has:false, rep:0, lp:0}); }
+function agg(list) { return list.reduce((a, t) => ({plan:a.plan + t.plan, ach:a.ach + t.ach, has:a.has || t.has, rep:a.rep + t.rep, lp:a.lp + t.lp, xo:a.xo + t.xo}), {plan:0, ach:0, has:false, rep:0, lp:0, xo:0}); }
 function qTot(q) { return agg(QMAP[q].projects.map(pTot)); }
 const paceOf = t => t.has ? pct(t.ach, t.rep) : null;   // achieved vs plan of the periods actually reported
 const roleOk = () => user && ['admin', 'administrator', 'pm', 'sitepm', 'projectmanager'].indexOf(String(user.role || '').toLowerCase().replace(/[^a-z]/g, '')) >= 0;
@@ -354,7 +357,7 @@ function kpis(t, extra) {
   const gap = t.plan - t.ach;
   return `<div class="kgrid">
     <div class="kc"><div class="kl">${t.lp > 0 ? 'Plan · signed-off + live sheet' : 'Signed-off plan'}</div><div class="kv">${cr(t.plan)}</div><div class="ks">${inr(t.plan)}${t.lp > 0 ? `<br><b>${cr(t.plan - t.lp)}</b> signed-off + <b>${cr(t.lp)}</b> from the live sheet` : ''}</div></div>
-    <div class="kc"><div class="kl">Achieved</div><div class="kv" style="color:var(--blu)">${t.has ? cr(t.ach) : '—'}</div><div class="ks">${t.has ? inr(t.ach) : 'Nothing entered yet'}</div></div>
+    <div class="kc"><div class="kl">Achieved</div><div class="kv" style="color:var(--blu)">${t.has ? cr(t.ach) : '—'}</div><div class="ks">${t.has ? inr(t.ach) : 'Nothing entered yet'}${t.xo > 0 ? `<br>incl. <b>${cr(t.xo)}</b> out-of-plan work` : ''}</div></div>
     <div class="kc"><div class="kl">Achieved of full plan</div><div class="kv ${cls(pace)}">${t.has ? pfmt(p) : '—'}</div><div class="ks">${t.has && t.rep < t.plan - 1 ? `Against plan of the periods reported (${cr(t.rep)}): <b>${pfmt(pace)}</b>` : 'As in the signed sheet: achieved ÷ planned'}</div></div>
     <div class="kc"><div class="kl">Gap to plan</div><div class="kv ${t.has ? (gap > 0 ? 'bad' : 'good') : 'mut'}">${t.has ? cr(Math.abs(gap)) : '—'}</div><div class="ks">${t.has ? (gap > 0 ? 'Still to achieve' : 'Ahead of plan') : ''}</div></div>
     ${extra}</div>`;
@@ -740,19 +743,19 @@ function rvExtras(A) {
 function monthSeries(pf, tw) {
   const out = [];
   VQ().forEach(qq => {
-    const Q = QMAP[qq.quarter], ms = Q.months, plan = ms.map(() => 0), lp = ms.map(() => 0), ach = ms.map(() => null);
+    const Q = QMAP[qq.quarter], ms = Q.months, plan = ms.map(() => 0), lp = ms.map(() => 0), xo = ms.map(() => 0), ach = ms.map(() => null);
     Q.projects.forEach(P => {
       if (pf !== 'ALL' && P.name !== pf) return;
       P.buildings.forEach(B => {
         if (tw && B.name !== tw) return;
         const mp = ms.map(m => (B.plan[m] || 0) + ('Q' in B.plan ? B.plan.Q / ms.length : 0));
-        ms.forEach((m, i) => { if (B.live && B.live[m]) lp[i] += (B.plan[m] || 0); });
+        ms.forEach((m, i) => { if (B.live && B.live[m]) lp[i] += (B.plan[m] || 0); if (B.extra && B.extra[m]) xo[i] += B.extra[m]; });
         mp.forEach((v, i) => { plan[i] += v; });
         if ('Q' in B.ach) { const tot = mp.reduce((a, c) => a + c, 0); ms.forEach((m, i) => { ach[i] = (ach[i] || 0) + B.ach.Q * (tot > 0 ? mp[i] / tot : 1 / ms.length); }); }
         ms.forEach((m, i) => { if (m in B.ach) ach[i] = (ach[i] || 0) + B.ach[m]; });
       });
     });
-    ms.forEach((m, i) => out.push({m, plan:plan[i], lp:lp[i], ach:ach[i]}));
+    ms.forEach((m, i) => out.push({m, plan:plan[i], lp:lp[i], xo:xo[i], ach:ach[i]}));
   });
   return out;
 }
@@ -1146,11 +1149,11 @@ function cdModel(ser, paceOv) {                     // forecast = plan of months
   let last = -1; ser.forEach((x, i) => { if (x.ach !== null) last = i; });
   const rep = ser.filter(x => x.ach !== null), sp = rep.reduce((a, x) => a + x.plan, 0), sa = rep.reduce((a, x) => a + x.ach, 0);
   const demo = sp > 0 ? sa / sp : null, pace = (paceOv !== null && paceOv !== undefined && demo !== null) ? paceOv / 100 : demo;
-  return {demo, pace, last, rows: ser.map((x, i) => ({m:x.m, plan:x.plan, lp:x.lp || 0, ach:x.ach, fc:(x.ach === null && i > last && pace !== null) ? x.plan * pace : null}))};
+  return {demo, pace, last, rows: ser.map((x, i) => ({m:x.m, plan:x.plan, lp:x.lp || 0, xo:x.xo || 0, ach:x.ach, fc:(x.ach === null && i > last && pace !== null) ? x.plan * pace : null}))};
 }
 function cdTotals(rows) {
-  const t = {plan:0, lp:0, ach:0, fc:0, repPlan:0, any:false};
-  rows.forEach(r => { t.plan += r.plan; t.lp += r.lp || 0; if (r.ach !== null) { t.ach += r.ach; t.repPlan += r.plan; t.any = true; } if (r.fc !== null) t.fc += r.fc; });
+  const t = {plan:0, lp:0, xo:0, ach:0, fc:0, repPlan:0, any:false};
+  rows.forEach(r => { t.plan += r.plan; t.lp += r.lp || 0; t.xo += r.xo || 0; if (r.ach !== null) { t.ach += r.ach; t.repPlan += r.plan; t.any = true; } if (r.fc !== null) t.fc += r.fc; });
   t.close = t.ach + t.fc; return t;
 }
 const cdRows = M => { const s = cd.sel; return s ? M.rows.filter(r => s.indexOf(r.m) >= 0) : M.rows; };
@@ -1258,7 +1261,7 @@ function cdControls() {
 function cdKpi(M, rows) {
   const t = cdTotals(rows), pace = t.any && t.repPlan > 0 ? t.ach / t.repPlan * 100 : null, fp = t.plan > 0 && t.any ? t.close / t.plan * 100 : null;
   const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
-  return `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile(t.lp > 0 ? 'Plan · signed-off + live sheet' : 'Plan', cr1(t.plan), t.lp > 0 ? `<b>${cr1(t.plan - t.lp)}</b> signed-off + <b>${cr1(t.lp)}</b> from the live sheet` : 'For the months selected')}${tile('Achieved', t.any ? cr1(t.ach) : '—', pace !== null ? `<b>${pace.toFixed(0)}%</b> of plan so far` : 'Nothing entered yet', C_ACH)}${tile('Forecast close', t.any ? cr1(t.close) : '—', fp !== null ? `<b style="color:${pcol(fp)}">${fp.toFixed(0)}%</b> of plan${cd.pace !== null ? ' · what-if pace' : ''}` : 'Needs achieved figures', fp !== null ? pcol(fp) : '')}${tile('Pace', M.pace !== null ? (M.pace * 100).toFixed(0) + '%' : '—', cd.pace !== null ? 'What-if pace from here' : 'Delivered vs plan so far', M.pace !== null ? pcol(M.pace * 100) : '')}</div>`;
+  return `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile(t.lp > 0 ? 'Plan · signed-off + live sheet' : 'Plan', cr1(t.plan), t.lp > 0 ? `<b>${cr1(t.plan - t.lp)}</b> signed-off + <b>${cr1(t.lp)}</b> from the live sheet` : 'For the months selected')}${tile('Achieved', t.any ? cr1(t.ach) : '—', (pace !== null ? `<b>${pace.toFixed(0)}%</b> of plan so far` : 'Nothing entered yet') + (t.xo > 0 ? ` · incl. <b>${cr1(t.xo)}</b> out-of-plan` : ''), C_ACH)}${tile('Forecast close', t.any ? cr1(t.close) : '—', fp !== null ? `<b style="color:${pcol(fp)}">${fp.toFixed(0)}%</b> of plan${cd.pace !== null ? ' · what-if pace' : ''}` : 'Needs achieved figures', fp !== null ? pcol(fp) : '')}${tile('Pace', M.pace !== null ? (M.pace * 100).toFixed(0) + '%' : '—', cd.pace !== null ? 'What-if pace from here' : 'Delivered vs plan so far', M.pace !== null ? pcol(M.pace * 100) : '')}</div>`;
 }
 function cdChart(M, rows) {
   const has = rows.some(r => r.plan > 0 || r.ach !== null);
@@ -1537,13 +1540,51 @@ document.addEventListener('mousemove', e => { const tp = $('tip'); if (tp.style.
 // ─── ACTIVITIES (weekly progress · cost per activity · cost vs work done) ─────
 let ACTS = [], ACTLOG = [], acMonth = null, acTow = null, acProj = null, acLvl = 'DEPT', acEdits = {}, acImp = null, acOn = '';
 const acCredit = s => { s = String(s == null ? '' : s).trim(); if (s === 'done') return 1; if (s === 'started') return 0.5; const n = parseFloat(s); return isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0; };
+// ---- work done between two dates (from the history of progress marks)
+let acR = null;
+function acRangePreset(p) {
+  const t = new Date(); t.setHours(12, 0, 0, 0); const mon = new Date(t); mon.setDate(t.getDate() - (t.getDay() + 6) % 7);
+  let a, z;
+  if (p === 'W') { a = mon; z = new Date(mon); z.setDate(mon.getDate() + 6); }
+  else if (p === 'LW') { a = new Date(mon); a.setDate(mon.getDate() - 7); z = new Date(mon); z.setDate(mon.getDate() - 1); }
+  else if (p === '7') { z = t; a = new Date(t); a.setDate(t.getDate() - 6); }
+  else if (p === 'M') { a = new Date(t.getFullYear(), t.getMonth(), 1, 12); z = new Date(t.getFullYear(), t.getMonth() + 1, 0, 12); }
+  else { a = new Date(t.getFullYear(), t.getMonth() - 1, 1, 12); z = new Date(t.getFullYear(), t.getMonth(), 0, 12); }
+  return {from:ymd(a), to:ymd(z), pre:p};
+}
+function acRangeRows() {
+  const L = acLogIdx(), f = new Date(acR.from + 'T12:00:00'); f.setDate(f.getDate() - 1); const before = ymd(f), rows = [];
+  ACTS.filter(a => (!acProj || a.project === acProj) && (acLvl !== 'TOWER' || (a.project + '|' + a.building) === acTow)).forEach(a => {
+    const c0 = acCredit(statusAsOf(L, a.id, before)), c1 = acCredit(statusAsOf(L, a.id, acR.to)), d = a.budget * (c1 - c0);
+    if (Math.abs(d) >= 1) rows.push({a, c0, c1, d, x:acXtra(a)});
+  });
+  return rows;
+}
+function acRangePanel() {
+  if (!acR) acR = acRangePreset('W');
+  const bt = (k, l) => `<button class="mc2${acR.pre === k ? ' on' : ''}" data-acrp="${k}">${l}</button>`;
+  const dt = (id, v) => `<input type="date" id="${id}" value="${esc(v)}" style="border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px">`;
+  let h = `<div class="stitle">Work done between two dates <span class="fnote">Pick a period to see what was completed in it · uses the same project / tower filter as above · counts each progress mark on its executed date</span></div><div class="box pad neon"><div class="cdbar" style="flex-wrap:wrap;gap:8px"><div class="mbar" style="margin:0">${bt('W', 'This week')}${bt('LW', 'Last week')}${bt('7', 'Last 7 days')}${bt('M', 'This month')}${bt('LM', 'Last month')}</div><span class="fnote" style="margin-left:auto">From</span>${dt('acRFrom', acR.from)}<span class="fnote">To</span>${dt('acRTo', acR.to)}</div>`;
+  if (!acR.from || !acR.to) return h + '<div class="msg">Pick both dates.</div></div>';
+  const R = acRangeRows(), tot = R.reduce((x, r) => x + r.d, 0), xo = R.filter(r => r.x).reduce((x, r) => x + r.d, 0), fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'});
+  h += `<div class="kgrid" style="grid-template-columns:repeat(3,1fr);margin-top:10px"><div class="kc"><div class="kl">Work done · ${esc(fmt(acR.from))} to ${esc(fmt(acR.to))}</div><div class="kv" style="color:var(--blu)">${cr2(tot)}</div><div class="ks">${inr(tot)}</div></div><div class="kc"><div class="kl">Activities that moved</div><div class="kv">${R.length}</div><div class="ks">${new Set(R.map(r => r.a.project + '|' + r.a.building)).size} towers</div></div><div class="kc"><div class="kl">Out-of-plan work in the period</div><div class="kv">${cr2(xo)}</div><div class="ks">counted as done, not in target</div></div></div>`;
+  if (!R.length) return h + '<div class="msg" style="margin-top:8px">No progress was marked in this period. Progress is dated by the sheet\'s Executed Date column, or by the day it was first seen by the sync.</div></div>';
+  const by = {}; R.forEach(r => { const k = r.a.project + '|' + r.a.building, o = by[k] || (by[k] = {p:r.a.project, b:r.a.building, d:0, n:0, rows:[]}); o.d += r.d; o.n++; o.rows.push(r); });
+  h += `<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Project · tower</th><th style="text-align:right">Activities moved</th><th style="text-align:right">Work done</th></tr></thead><tbody>`;
+  Object.keys(by).sort((a, b) => by[b].d - by[a].d).forEach(k => {
+    const o = by[k]; h += `<tr class="acp"><td style="${TH}">${esc(o.p)} · ${esc(towLabel(o.b))}</td><td style="text-align:right">${o.n}</td><td style="text-align:right"><b>${inr(o.d)}</b></td></tr>`;
+    o.rows.sort((a, b) => b.d - a.d).slice(0, 12).forEach(r => { h += `<tr><td style="padding-left:26px">${esc(r.a.activity)}${r.a.sub ? ' · ' + esc(r.a.sub) : ''}${r.x ? ' <span class="fnote">(out of plan)</span>' : ''}</td><td style="text-align:right">${Math.round(r.c0 * 100)}% → ${Math.round(r.c1 * 100)}%</td><td style="text-align:right">${inr(r.d)}</td></tr>`; });
+    if (o.rows.length > 12) h += `<tr><td colspan="3" class="fnote" style="padding-left:26px">and ${o.rows.length - 12} more activities</td></tr>`;
+  });
+  return h + '</tbody></table></div></div>';
+}
 const acSt = a => (acEdits[a.id] && acEdits[a.id].status !== undefined) ? acEdits[a.id].status : a.status;
 const acPct = a => Math.round(acCredit(acSt(a)) * 100);
 const acMonths = () => ACTS.map(a => a.month).filter((v, i, r) => r.indexOf(v) === i).sort();
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function acAgg(list) {
-  const t = {n:list.length, budget:0, earned:0, done:0, started:0};
-  list.forEach(a => { const c = acCredit(acSt(a)); t.budget += a.budget; t.earned += a.budget * c; if (c >= 1) t.done++; else if (c > 0) t.started++; });
+  const t = {n:list.length, budget:0, earned:0, done:0, started:0, xo:0, xn:0};
+  list.forEach(a => { const c = acCredit(acSt(a)); if (acXtra(a)) { t.xo += a.budget * c; t.xn++; } else t.budget += a.budget; t.earned += a.budget * c; if (c >= 1) t.done++; else if (c > 0) t.started++; });
   return t;       // earned = work done = the cost consumed by the work, worked out automatically
 }
 // actual cost the PM reported for the tower (existing monthly entry) compared with the work done on it
@@ -1676,8 +1717,9 @@ function renderActivities() {
   h += `<div class="box pad neon acfilt"><div class="cdbar"><div class="seg"><button class="${lvl === 'DEPT' ? 'on' : ''}" data-acl="DEPT">Department</button><button class="${lvl === 'PROJECT' ? 'on' : ''}" data-acl="PROJECT">Project</button><button class="${lvl === 'TOWER' ? 'on' : ''}" data-acl="TOWER">Tower</button></div>${lvl !== 'DEPT' ? `<select id="acProj" class="fysel">${sites.map(n => `<option${n === acProj ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}${lvl === 'TOWER' ? `<select id="acTowSel" class="fysel">${towers.map(t => `<option value="${esc(t.k)}"${t.k === acTow ? ' selected' : ''}>${esc(towLabel(t.b))}</option>`).join('')}</select>` : ''}</div><div class="mbar" style="margin-bottom:0">${qm.map(x => { const first = x.ms.find(m => hasM.indexOf(m) >= 0); return `<span class="mg"><button class="mq${x.ms.indexOf(acMonth) >= 0 ? ' on' : ''}${first ? '' : ' off'}" ${first ? `data-acm="${first}"` : ''}>${esc(x.q)}</button>${x.ms.map(mbtn).join('')}</span>`; }).join('')}</div></div><div style="height:12px"></div>`;
   if (adm) h += acImportBox();
   const tile = (l, v, s, c) => `<div class="kc"><div class="kl">${l}</div><div class="kv"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="ks">${s}</div></div>`;
-  h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr2(T.budget), T.n + ' activities in ' + mlabel(acMonth))}${tile('Cost consumed (work done)', cr2(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target', C_ACH)}${tile('Activities', T.done + ' done', T.started + ' in progress · ' + (T.n - T.done - T.started) + ' not started')}${tile('Actual cost vs work', AC ? cr2(Math.abs(AC.gap)) : '—', AC ? (AC.gap > 0 ? 'actual spend ahead of work (' + AC.n + ' towers with PM cost)' : 'actual spend within work done') : 'PM has not entered tower cost', AC ? (AC.gap > 0 ? 'var(--red)' : 'var(--grn)') : '')}</div>`;
+  h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr2(T.budget), (T.n - T.xn) + ' planned activities in ' + mlabel(acMonth) + (T.xn ? ' · ' + T.xn + ' out-of-plan not counted' : ''))}${tile('Cost consumed (work done)', cr2(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target' + (T.xo > 0 ? ' · incl. ' + cr2(T.xo) + ' out-of-plan' : ''), C_ACH)}${tile('Activities', T.done + ' done', T.started + ' in progress · ' + (T.n - T.done - T.started) + ' not started')}${tile('Actual cost vs work', AC ? cr2(Math.abs(AC.gap)) : '—', AC ? (AC.gap > 0 ? 'actual spend ahead of work (' + AC.n + ' towers with PM cost)' : 'actual spend within work done') : 'PM has not entered tower cost', AC ? (AC.gap > 0 ? 'var(--red)' : 'var(--grn)') : '')}</div>`;
   // overview by tower
+  h += acRangePanel() + '<div style="height:22px"></div>';
   h += `<div class="stitle">Towers <span class="fnote">Click a tower to update its activities · working target comes from your activity list and may include carry-over, so it can differ from the signed plan</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th><th>Signed plan</th><th>Working target</th><th>Cost consumed (work done)</th><th>% done</th><th>Actual cost (PM)</th><th>Actual vs work</th><th>Lines done</th></tr></thead><tbody>`;
   const gapCell = A => !A ? '<td class="mut">—</td>' : `<td class="${A.gap > 0 ? 'bad' : 'good'}">${A.gap > 0 ? '+' : '−'}${cr(Math.abs(A.gap))}</td>`;
   const projs = towers.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
@@ -1730,7 +1772,7 @@ function renderActivities() {
     if (split) h += rowsOf(blk, true); else blk.forEach(a => { h += rowsOf([a], false); });
     i0 = j;
   }
-  h += `</tbody><tfoot><tr><td>Tower total</td><td class="xn">${inr(st.budget)}</td><td></td><td></td><td></td><td class="xp">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td></td><td class="xw">${inr(st.earned)}</td><td class="xw">${inr(st.earned)}</td></tr></tfoot></table></div>`;
+  h += `</tbody><tfoot>${st.xn ? `<tr><td colspan="7">Out-of-plan work · counted as done, never added to the target</td><td class="xw">${inr(st.xo)}</td><td class="xw">${inr(st.xo)}</td></tr>` : ''}<tr><td>${st.xn ? 'Tower total (planned work as target)' : 'Tower total'}</td><td class="xn">${inr(st.budget)}</td><td></td><td></td><td></td><td class="xp">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td></td><td class="xw">${inr(st.earned)}</td><td class="xw">${inr(st.earned)}</td></tr></tfoot></table></div>`;
   // weekly history
   const wk = acWeekly(all);
   h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>In progress</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
@@ -1754,6 +1796,7 @@ $('app').addEventListener('click', e => {
   if (st) { acSet(st.dataset.aid, {status:st.dataset.acs === 'none' ? '' : st.dataset.acs === 'started' ? '50' : '100'}); keepScroll(render); return; }
   const gp = e.target.closest('[data-acgrp]');
   if (gp) { e.preventDefault(); const sel = acTowers(acMonth).find(t => t.k === acTow); if (sel) sel.list.filter(a => a.grp === gp.dataset.acgrp).forEach(a => acSet(a.id, {status:'100'})); keepScroll(render); return; }
+  const rp = e.target.closest('[data-acrp]'); if (rp) { acR = acRangePreset(rp.dataset.acrp); keepScroll(render); return; }
   const al = e.target.closest('[data-acl]'); if (al && $('acBar')) { acLvl = al.dataset.acl; if (acLvl === 'DEPT') acProj = null; else { const ss = acTowers(acMonth).map(t => t.p).filter((v, i, r) => r.indexOf(v) === i); acProj = acProj || ss[0] || null; } if (acLvl !== 'TOWER') acTow = null; render(); return; }
   const am = e.target.closest('[data-acm]'); if (am && $('acBar')) { acMonth = am.dataset.acm; acTow = null; render(); return; }
   const tw = e.target.closest('[data-actow]'); if (tw) { acTow = tw.dataset.actow; acProj = acTow.split('|')[0]; acLvl = 'TOWER'; render(); return; }
@@ -1778,6 +1821,7 @@ $('app').addEventListener('change', e => {
   if (t.id === 'acMonth') { acMonth = t.value; acTow = null; render(); }
   else if (t.id === 'acProj') { acProj = t.value || null; acTow = null; render(); }
   else if (t.id === 'acTowSel') { acTow = t.value; render(); }
+  else if (t.id === 'acRFrom' || t.id === 'acRTo') { acR = acR || acRangePreset('W'); if (t.id === 'acRFrom') acR.from = t.value; else acR.to = t.value; acR.pre = ''; if (acR.from && acR.to && acR.from > acR.to) { const x = acR.from; acR.from = acR.to; acR.to = x; } keepScroll(render); }
   else if (t.id === 'acOn') acOn = t.value;
   else if (t.id === 'acFile' && t.files && t.files[0]) acLoad(t.files[0]);
   else if (t.classList && t.classList.contains('acmap')) { acImp.map[t.dataset.k] = t.value; }
@@ -1942,7 +1986,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 24 Dec · Trend remembers selection · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 24 Dec · Date range + out-of-plan · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -2208,7 +2252,7 @@ async function load() {
 function signOut(keepMsg) {
   try { sessionStorage.removeItem('et_u'); sessionStorage.removeItem('et_co'); } catch (e) {}
   if ($('coSeg')) $('coSeg').style.display = 'none'; document.body.classList.remove('nex');
-  user = null; pin = ''; ACSYNC = null; DATA = null; co = 'MLL'; NEX = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acProj = null; acLvl = 'DEPT'; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
+  user = null; pin = ''; ACSYNC = null; acR = null; DATA = null; co = 'MLL'; NEX = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acProj = null; acLvl = 'DEPT'; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = 'none';
   $('app').innerHTML = '<div class="msg">Sign in to view the signed-off targets.</div>';
   $('savebar').classList.remove('show'); $('login').classList.add('show');
