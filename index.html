@@ -285,6 +285,7 @@ function build(d) {
     const qn = Object.keys(QMAP).find(q => QMAP[q].months.indexOf(j.month) >= 0), P = qn && QMAP[qn].pi[j.project], B = P && P.bi[j.building];
     if (!B || !(B.live && B.live[j.month])) return;
     B.plan[j.month] = Math.max(0, B.plan[j.month] + (j.plan || 0)); B.ach[j.month] = Math.max(0, B.ach[j.month] + (j.ach || 0));
+    if (B.extra && B.extra[j.month]) B.extra[j.month] = Math.max(0, B.extra[j.month] + Math.min(0, j.ach || 0));   // if the sheet's Total leaves the out-of-plan rows out, so do we
   });
   // a month that comes from the sheet is the sheet's alone: a tower the sheet does not list for that month carries no plan and no achieved there
   ZEROED = [];
@@ -1986,7 +1987,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 24 Dec · Date range + out-of-plan · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 24 Dec · Follows sheet Total rows · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -2231,7 +2232,7 @@ function acSyncBar() {
   const btn = adm ? ` <button class="btn" id="acSyncBtn" ${x && x.busy ? 'disabled' : ''}>${x && x.busy ? 'Syncing…' : 'Sync now'}</button>` : '';
   if (!x) return `<div class="qnote">Checking the Google Sheet for the latest progress…${btn}</div>`;
   if (x.ok) {
-    const rc = (x.recon || []).length ? `<details style="margin-top:6px"><summary class="fnote" style="cursor:pointer"><b>Tab by tab: where this page counts more than the sheet's Achieved Cost</b> (${x.recon.length})</summary><table style="margin-top:4px;font-size:12px"><thead><tr><th>Tab</th><th style="text-align:right">Sheet achieved</th><th style="text-align:right">Page counts</th><th style="text-align:right">Difference</th><th style="text-align:right">of which out-of-plan</th></tr></thead><tbody>${x.recon.map(r => `<tr><td>${esc(r.t)}</td><td style="text-align:right">${inr(r.sA)}</td><td style="text-align:right">${inr(r.pA)}</td><td style="text-align:right">${inr(r.pA - r.sA)}</td><td style="text-align:right">${r.xA ? inr(r.xA) + ' (' + r.n + ' rows)' : '—'}</td></tr>`).join('')}</tbody></table></details>` : '';
+    const rc = (x.recon || []).length ? `<details style="margin-top:6px"><summary class="fnote" style="cursor:pointer"><b>Out-of-plan rows found in the sheet</b> (${x.recon.length} tabs) · they count only if the tab's Total row includes them</summary><table style="margin-top:4px;font-size:12px"><thead><tr><th>Tab</th><th style="text-align:right">Rows</th><th style="text-align:right">Budget</th><th style="text-align:right">Work done</th></tr></thead><tbody>${x.recon.map(r => `<tr><td>${esc(r.t)}</td><td style="text-align:right">${r.n}</td><td style="text-align:right">${inr(r.xB)}</td><td style="text-align:right">${inr(r.xA)}</td></tr>`).join('')}</tbody></table></details>` : '';
     const nt = (x.notes || []).length ? `<br><span class="fnote" style="color:var(--acc)"><b>Where the sheet's Total row differs from its lines (the page follows the Total row):</b> ${x.notes.map(esc).join(' · ')}</span>` : '';
     const zr = ZEROED.length ? `<br><span class="fnote">Signed-off plan not counted, because the sheet does not list these towers: ${esc(ZEROED.slice(0, 8).join('; '))}${ZEROED.length > 8 ? ' and ' + (ZEROED.length - 8) + ' more' : ''}</span>` : '';
     const sk = (x.skipped || []).length ? `<br><span class="fnote">Not read: ${esc(x.skipped.slice(0, 6).join('; '))}${x.skipped.length > 6 ? ' and ' + (x.skipped.length - 6) + ' more' : ''}</span>` : '';
