@@ -278,32 +278,24 @@ function build(d) {
   Object.keys(sheetBy).forEach(k => {
     const [m, p, b] = k.split('|'), qn = Object.keys(QMAP).find(q => QMAP[q].months.indexOf(m) >= 0); if (!qn) return;
     const B = get(qn, p, b); if (!B || ('Q' in B.ach)) return;   // a whole-quarter figure typed by hand is left alone
-    B.plan[m] = sheetBy[k].plan; B.ach[m] = sheetBy[k].earn; (B.live = B.live || {})[m] = 1; if (sheetBy[k].xo > 0) (B.extra = B.extra || {})[m] = sheetBy[k].xo;
+    B.ach[m] = sheetBy[k].earn; (B.live = B.live || {})[m] = 1; if (sheetBy[k].xo > 0) (B.extra = B.extra || {})[m] = sheetBy[k].xo;
   });
   // where the sheet's own Total row differs from the sum of its lines, follow the Total row (that is the figure on the sheet's Summary)
   if (ACSYNC && ACSYNC.ok) (ACSYNC.adj || []).forEach(j => {
     const qn = Object.keys(QMAP).find(q => QMAP[q].months.indexOf(j.month) >= 0), P = qn && QMAP[qn].pi[j.project], B = P && P.bi[j.building];
     if (!B || !(B.live && B.live[j.month])) return;
-    B.plan[j.month] = Math.max(0, B.plan[j.month] + (j.plan || 0)); B.ach[j.month] = Math.max(0, B.ach[j.month] + (j.ach || 0));
+    B.ach[j.month] = Math.max(0, B.ach[j.month] + (j.ach || 0));
     if (B.extra && B.extra[j.month]) B.extra[j.month] = Math.max(0, B.extra[j.month] + Math.min(0, j.ach || 0));   // if the sheet's Total leaves the out-of-plan rows out, so do we
   });
-  // a month that comes from the sheet is the sheet's alone: a tower the sheet does not list for that month carries no plan and no achieved there
+  // the PLAN of every tower stays exactly as signed off (Q3 plan, locked); only the achieved comes from the sheet
   ZEROED = [];
-  if (!(ACSYNC && !ACSYNC.ok)) {
-    const liveM = {}; Object.keys(sheetBy).forEach(k => { liveM[k.split('|')[0]] = 1; });
-    Object.keys(QMAP).forEach(qn => QMAP[qn].projects.forEach(P => P.buildings.forEach(B => Object.keys(liveM).forEach(m => {
-      if (QMAP[qn].months.indexOf(m) < 0 || (B.live && B.live[m]) || ('Q' in B.ach)) return;
-      if (B.plan[m]) ZEROED.push(P.name + ' ' + B.name + ' (' + mlabel(m) + ', ' + cr1(B.plan[m]) + ')');
-      B.plan[m] = 0; delete B.ach[m];
-    }))));
-  }
 }
 const sumv = o => Object.values(o).reduce((a, b) => a + b, 0);
 function bTot(B) {
   const plan = sumv(B.plan), has = Object.keys(B.ach).length > 0, ach = sumv(B.ach);
   let rep = 0;
   if (has) rep = ('Q' in B.ach) ? plan : Object.keys(B.ach).reduce((s, m) => s + (B.plan[m] || 0), 0);
-  const lp = B.live ? Object.keys(B.live).reduce((a, m) => a + (B.plan[m] || 0), 0) : 0;
+  const lp = 0;
   const xo = B.extra ? sumv(B.extra) : 0;
   return {plan, ach, has, rep, lp, xo};
 }
@@ -750,7 +742,7 @@ function monthSeries(pf, tw) {
       P.buildings.forEach(B => {
         if (tw && B.name !== tw) return;
         const mp = ms.map(m => (B.plan[m] || 0) + ('Q' in B.plan ? B.plan.Q / ms.length : 0));
-        ms.forEach((m, i) => { if (B.live && B.live[m]) lp[i] += (B.plan[m] || 0); if (B.extra && B.extra[m]) xo[i] += B.extra[m]; });
+        ms.forEach((m, i) => { if (B.extra && B.extra[m]) xo[i] += B.extra[m]; });
         mp.forEach((v, i) => { plan[i] += v; });
         if ('Q' in B.ach) { const tot = mp.reduce((a, c) => a + c, 0); ms.forEach((m, i) => { ach[i] = (ach[i] || 0) + B.ach.Q * (tot > 0 ? mp[i] / tot : 1 / ms.length); }); }
         ms.forEach((m, i) => { if (m in B.ach) ach[i] = (ach[i] || 0) + B.ach[m]; });
@@ -1987,7 +1979,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 24 Dec · Follows sheet Total rows · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 26 Dec · Plan locked to signed-off Q3 · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -2233,7 +2225,7 @@ function acSyncBar() {
   if (!x) return `<div class="qnote">Checking the Google Sheet for the latest progress…${btn}</div>`;
   if (x.ok) {
     const rc = (x.recon || []).length ? `<details style="margin-top:6px"><summary class="fnote" style="cursor:pointer"><b>Out-of-plan rows found in the sheet</b> (${x.recon.length} tabs) · they count only if the tab's Total row includes them</summary><table style="margin-top:4px;font-size:12px"><thead><tr><th>Tab</th><th style="text-align:right">Rows</th><th style="text-align:right">Budget</th><th style="text-align:right">Work done</th></tr></thead><tbody>${x.recon.map(r => `<tr><td>${esc(r.t)}</td><td style="text-align:right">${r.n}</td><td style="text-align:right">${inr(r.xB)}</td><td style="text-align:right">${inr(r.xA)}</td></tr>`).join('')}</tbody></table></details>` : '';
-    const nt = (x.notes || []).length ? `<br><span class="fnote" style="color:var(--acc)"><b>Where the sheet's Total row differs from its lines (the page follows the Total row):</b> ${x.notes.map(esc).join(' · ')}</span>` : '';
+    const ntA = (x.notes || []).filter(n => /achieved —/.test(n)), nt = ntA.length ? `<br><span class="fnote" style="color:var(--acc)"><b>Where the sheet's Total row differs from its lines (achieved follows the Total row):</b> ${ntA.map(esc).join(' · ')}</span>` : '';
     const zr = ZEROED.length ? `<br><span class="fnote">Signed-off plan not counted, because the sheet does not list these towers: ${esc(ZEROED.slice(0, 8).join('; '))}${ZEROED.length > 8 ? ' and ' + (ZEROED.length - 8) + ' more' : ''}</span>` : '';
     const sk = (x.skipped || []).length ? `<br><span class="fnote">Not read: ${esc(x.skipped.slice(0, 6).join('; '))}${x.skipped.length > 6 ? ' and ' + (x.skipped.length - 6) + ' more' : ''}</span>` : '';
     return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}${nt}${rc}${zr}</div>`;
