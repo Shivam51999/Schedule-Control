@@ -378,11 +378,11 @@ function renderQ(q) {
   // month-wise table + project bars
   h += '<div class="tc"><div><div class="stitle">Month-wise</div><div class="box scroll"><table><thead><tr><th>Month</th><th>Planned</th><th>Achieved</th><th>Gap</th><th>% of plan</th></tr></thead><tbody>';
   cols.forEach(mm => {
-    let pl = 0, ac = 0, has = false;
-    Q.projects.forEach(P => P.buildings.forEach(B => { pl += B.plan[mm] || 0; if (mm in B.ach) { ac += B.ach[mm]; has = true; } }));
+    let pl = 0, ac = 0, xo = 0, has = false;
+    Q.projects.forEach(P => P.buildings.forEach(B => { pl += B.plan[mm] || 0; xo += (B.extra && B.extra[mm]) || 0; if (mm in B.ach) { ac += B.ach[mm]; has = true; } }));
     if (!pl && !has) return;
     const p = has && pl > 0 ? pct(ac, pl) : null;
-    h += `<tr><td>${esc(mlabel(mm))}</td><td>${inr(pl)}</td><td>${has ? inr(ac) : '<span class="mut">—</span>'}</td><td>${has ? `<span class="${pl - ac > 0 ? 'bad' : 'good'}">${inr(Math.abs(pl - ac))}${pl - ac > 0 ? ' short' : ' ahead'}</span>` : '<span class="mut">—</span>'}</td><td class="${cls(p)}">${pfmt(p)}</td></tr>`;
+    h += `<tr><td>${esc(mlabel(mm))}</td><td>${inr(pl)}</td><td>${has ? inr(ac) + (xo > 0 ? `<div class="fnote">incl. ${inr(xo)} out-of-plan</div>` : '') : '<span class="mut">—</span>'}</td><td>${has ? `<span class="${pl - ac > 0 ? 'bad' : 'good'}">${inr(Math.abs(pl - ac))}${pl - ac > 0 ? ' short' : ' ahead'}</span>` : '<span class="mut">—</span>'}</td><td class="${cls(p)}">${pfmt(p)}</td></tr>`;
   });
   h += `</tbody><tfoot><tr><td>Quarter</td><td>${inr(t.plan)}</td><td>${t.has ? inr(t.ach) : '—'}</td><td>${t.has ? inr(Math.abs(t.plan - t.ach)) + (t.plan > t.ach ? ' short' : ' ahead') : '—'}</td><td>${t.has ? pfmt(pct(t.ach, t.plan)) : '—'}</td></tr></tfoot></table></div>`;
   if (Q.projects.some(P => P.buildings.some(B => 'Q' in B.ach && Object.keys(B.plan).some(k => k !== 'Q')))) h += '<div class="fnote" style="margin-top:6px">Some achieved figures were signed for the whole quarter only, so they appear on the “Whole quarter” line rather than in a month.</div>';
@@ -2231,10 +2231,11 @@ function acSyncBar() {
   const btn = adm ? ` <button class="btn" id="acSyncBtn" ${x && x.busy ? 'disabled' : ''}>${x && x.busy ? 'Syncing…' : 'Sync now'}</button>` : '';
   if (!x) return `<div class="qnote">Checking the Google Sheet for the latest progress…${btn}</div>`;
   if (x.ok) {
+    const rc = (x.recon || []).length ? `<details style="margin-top:6px"><summary class="fnote" style="cursor:pointer"><b>Tab by tab: where this page counts more than the sheet's Achieved Cost</b> (${x.recon.length})</summary><table style="margin-top:4px;font-size:12px"><thead><tr><th>Tab</th><th style="text-align:right">Sheet achieved</th><th style="text-align:right">Page counts</th><th style="text-align:right">Difference</th><th style="text-align:right">of which out-of-plan</th></tr></thead><tbody>${x.recon.map(r => `<tr><td>${esc(r.t)}</td><td style="text-align:right">${inr(r.sA)}</td><td style="text-align:right">${inr(r.pA)}</td><td style="text-align:right">${inr(r.pA - r.sA)}</td><td style="text-align:right">${r.xA ? inr(r.xA) + ' (' + r.n + ' rows)' : '—'}</td></tr>`).join('')}</tbody></table></details>` : '';
     const nt = (x.notes || []).length ? `<br><span class="fnote" style="color:var(--acc)"><b>Where the sheet's Total row differs from its lines (the page follows the Total row):</b> ${x.notes.map(esc).join(' · ')}</span>` : '';
     const zr = ZEROED.length ? `<br><span class="fnote">Signed-off plan not counted, because the sheet does not list these towers: ${esc(ZEROED.slice(0, 8).join('; '))}${ZEROED.length > 8 ? ' and ' + (ZEROED.length - 8) + ' more' : ''}</span>` : '';
     const sk = (x.skipped || []).length ? `<br><span class="fnote">Not read: ${esc(x.skipped.slice(0, 6).join('; '))}${x.skipped.length > 6 ? ' and ' + (x.skipped.length - 6) + ' more' : ''}</span>` : '';
-    return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}${nt}${zr}</div>`;
+    return `<div class="qnote" style="border-color:var(--grn)"><b>Progress is read live from the Google Sheet</b> · ${esc(x.name || '')} · ${x.tabs} building tabs, ${x.lines} lines · last sync ${esc(String(x.at || '').slice(11, 16))}${btn}<br><span class="fnote">Change the % in the sheet, not here. This page picks it up automatically every few minutes.</span>${sk}${nt}${rc}${zr}</div>`;
   }
   return `<div class="qnote" style="border-color:var(--red)"><b>Could not read the Google Sheet</b> · ${esc(x.error || '')}${x.lastGood ? ' · last good sync ' + esc(String(x.lastGood).slice(11, 16)) : ''}${btn}<br><span class="fnote">Until it works, ${adm ? 'you can still type the progress here by hand.' : 'the last saved progress is shown.'}</span></div>`;
 }
