@@ -1703,7 +1703,7 @@ function renderActivities() {
   if (!acMonth || months.indexOf(acMonth) < 0) { const ym = todayStr().slice(0, 7); acMonth = months.indexOf(ym) >= 0 ? ym : months[months.length - 1]; }
   const allTowers = acTowers(acMonth), sites = allTowers.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
   if (acLvl === 'DEPT') acProj = null; else if (!acProj || sites.indexOf(acProj) < 0) acProj = sites[0] || null;
-  const towers = acProj ? allTowers.filter(t => t.p === acProj) : allTowers; if (acLvl !== 'TOWER') acTow = null; else if (!towers.some(t => t.k === acTow)) acTow = towers[0].k;
+  const towers = acProj ? allTowers.filter(t => t.p === acProj) : allTowers; if (!acTow || !towers.some(t => t.k === acTow)) acTow = towers[0].k;
   const all = ACTS.filter(a => a.month === acMonth && (!acProj || a.project === acProj) && (acLvl !== 'TOWER' || (a.project + '|' + a.building) === acTow)), T = acAgg(all), AC = acActual(all);
   const lvl = acLvl, hasM = acMonths(), qm = VQ().map(q => ({q:q.quarter, ms:QMAP[q.quarter].months})); { const ex = hasM.filter(m => !qm.some(x => x.ms.indexOf(m) >= 0)); if (ex.length) qm.push({q:'Other', ms:ex}); }
   const mbtn = m => `<button class="mc2${m === acMonth ? ' on' : ''}${hasM.indexOf(m) < 0 ? ' off' : ''}" data-acm="${m}" title="${hasM.indexOf(m) < 0 ? 'No activity list for this month' : ''}">${MS(m)}</button>`;
@@ -1728,7 +1728,7 @@ function renderActivities() {
   { const tl = towers.find(t => t.k === acTow); if (tl) h += `<div style="height:22px"></div><div class="stitle">Progress line <span class="fnote">${esc(tl.p)} · ${esc(towLabel(tl.b))} · Start → Complete · double-click to zoom</span></div><div class="box pad">${journeyLegend()}${journeyCard(tl.list, true, null)}</div>`; }
   // activity lines of the chosen tower, laid out like the Plan vs Achievement sheet
   const sel = towers.find(t => t.k === acTow);
-  if (sel) {
+  if (acLvl !== 'DEPT') {
   const st = acAgg(sel.list);
   const nosOf = a => { const m = /(\d+(?:\.\d+)?)\s*nos/i.exec(String(a.planned || '')); return m ? +m[1] : null; };
   const shareOf = a => { if (nosOf(a) !== null) return null; const m = /^(\d+(?:\.\d+)?)\s*%/.exec(String(a.planned || '').trim()); return m ? +m[1] / 100 : null; };
@@ -1768,7 +1768,7 @@ function renderActivities() {
     i0 = j;
   }
   h += `</tbody><tfoot>${st.xn ? `<tr><td colspan="7">Out-of-plan work · counted as done, never added to the target</td><td class="xw">${inr(st.xo)}</td><td class="xw">${inr(st.xo)}</td></tr>` : ''}<tr><td>${st.xn ? 'Tower total (planned work as target)' : 'Tower total'}</td><td class="xn">${inr(st.budget)}</td><td></td><td></td><td></td><td class="xp">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td></td><td class="xw">${inr(st.earned)}</td><td class="xw">${inr(st.earned)}</td></tr></tfoot></table></div>`;
-  }
+  } else h += `<div style="height:22px"></div><div class="msg">Click a tower above to see its activities.</div>`;
   // weekly history
   const wk = acWeekly(all);
   h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>In progress</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
