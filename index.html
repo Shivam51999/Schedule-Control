@@ -1768,7 +1768,7 @@ function renderActivities() {
     i0 = j;
   }
   h += `</tbody><tfoot>${st.xn ? `<tr><td colspan="7">Out-of-plan work · counted as done, never added to the target</td><td class="xw">${inr(st.xo)}</td><td class="xw">${inr(st.xo)}</td></tr>` : ''}<tr><td>${st.xn ? 'Tower total (planned work as target)' : 'Tower total'}</td><td class="xn">${inr(st.budget)}</td><td></td><td></td><td></td><td class="xp">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td></td><td class="xw">${inr(st.earned)}</td><td class="xw">${inr(st.earned)}</td></tr></tfoot></table></div>`;
-  } else h += `<div style="height:22px"></div><div class="msg">Click a tower above to see its progress line and activities.</div>`;
+  }
   // weekly history
   const wk = acWeekly(all);
   h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>In progress</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
