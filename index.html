@@ -1531,7 +1531,7 @@ document.addEventListener('mouseover', e => { const t = e.target.closest ? e.tar
 document.addEventListener('mousemove', e => { const tp = $('tip'); if (tp.style.display !== 'block') return; const w = tp.offsetWidth; tp.style.left = Math.min(e.clientX + 14, window.innerWidth - w - 8) + 'px'; tp.style.top = (e.clientY + 16) + 'px'; });
 
 // ─── ACTIVITIES (weekly progress · cost per activity · cost vs work done) ─────
-let ACTS = [], ACTLOG = [], acMonth = null, acTow = null, acProj = null, acLvl = 'DEPT', acEdits = {}, acImp = null, acOn = '';
+let ACTS = [], ACTLOG = [], acMonth = null, acTow = null, acProj = null, acLvl = 'DEPT', acOpen = {}, acDet = false, acEdits = {}, acImp = null, acOn = '';
 const acCredit = s => { s = String(s == null ? '' : s).trim(); if (s === 'done') return 1; if (s === 'started') return 0.5; const n = parseFloat(s); return isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0; };
 // ---- work done between two dates (from the history of progress marks)
 let acR = null;
@@ -1675,7 +1675,7 @@ async function acImport() {
   if (busy) return; busy = true;
   try {
     const d = await api('activitiesImport', {userId:user.id, pin, rows});
-    acImp = null; build(d); acMonth = acMonths().slice(-1)[0]; acTow = null; render();
+    acImp = null; build(d); acMonth = acMonths().slice(-1)[0]; acTow = null; acDet = false; render();
     toast('Imported: ' + d.imported.added + ' new, ' + d.imported.updated + ' updated' + (d.imported.removed ? ', ' + d.imported.removed + ' no longer in the file' : '') + (d.imported.progress ? ', progress set on ' + d.imported.progress : ''));
   } catch (err) { toast('Not imported: ' + err.message); }
   busy = false;
@@ -1706,18 +1706,20 @@ function renderActivities() {
   h += `<div class="kgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Working target', cr2(T.budget), (T.n - T.xn) + ' planned activities in ' + mlabel(acMonth) + (T.xn ? ' · ' + T.xn + ' out-of-plan not counted' : ''))}${tile('Cost consumed (work done)', cr2(T.earned), (T.budget ? (T.earned / T.budget * 100).toFixed(0) : 0) + '% of target' + (T.xo > 0 ? ' · incl. ' + cr2(T.xo) + ' out-of-plan' : ''), C_ACH)}${tile('Activities', T.done + ' done', T.started + ' in progress · ' + (T.n - T.done - T.started) + ' not started')}${tile('Actual cost vs work', AC ? cr2(Math.abs(AC.gap)) : '—', AC ? (AC.gap > 0 ? 'actual spend ahead of work (' + AC.n + ' towers with PM cost)' : 'actual spend within work done') : 'PM has not entered tower cost', AC ? (AC.gap > 0 ? 'var(--red)' : 'var(--grn)') : '')}</div>`;
   // overview by tower
   h += acRangePanel() + '<div style="height:22px"></div>';
-  h += `<div class="stitle">Towers <span class="fnote">Click a tower to update its activities · working target comes from your activity list and may include carry-over, so it can differ from the signed plan</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th><th>Signed plan</th><th>Working target</th><th>Cost consumed (work done)</th><th>% done</th><th>Actual cost (PM)</th><th>Actual vs work</th><th>Lines done</th></tr></thead><tbody>`;
+  h += `<div class="stitle">Towers <span class="fnote">Click a project to see its towers, then a tower to open its activities · working target comes from your activity list and may include carry-over, so it can differ from the signed plan</span></div><div class="box scroll"><table><thead><tr><th>Project / Tower</th><th>Signed plan</th><th>Working target</th><th>Cost consumed (work done)</th><th>% done</th><th>Actual cost (PM)</th><th>Actual vs work</th><th>Lines done</th></tr></thead><tbody>`;
   const gapCell = A => !A ? '<td class="mut">—</td>' : `<td class="${A.gap > 0 ? 'bad' : 'good'}">${A.gap > 0 ? '+' : '−'}${cr(Math.abs(A.gap))}</td>`;
-  const projs = towers.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
+  const tblT = acLvl === 'PROJECT' ? towers : allTowers, projs = tblT.map(t => t.p).filter((v, i, r) => r.indexOf(v) === i);
   projs.forEach(pn => {
-    const pt = towers.filter(t => t.p === pn), pl = [].concat(...pt.map(t => t.list)), pa = acAgg(pl), pA = acActual(pl);
-    h += `<tr class="acp"><td style="${TH}">${esc(pn)}</td><td></td><td>${cr(pa.budget)}</td><td>${cr(pa.earned)}</td><td>${pa.budget ? (pa.earned / pa.budget * 100).toFixed(0) : 0}%</td><td>${pA ? cr(pA.pm) : '<span class="mut">—</span>'}</td>${gapCell(pA)}<td>${pa.done} / ${pa.n}</td></tr>`;
-    pt.forEach(t => {
+    const pt = tblT.filter(t => t.p === pn), pl = [].concat(...pt.map(t => t.list)), pa = acAgg(pl), pA = acActual(pl);
+    const sgs = pt.map(t => acSigned(acMonth, t.p, t.b)).filter(v => v !== null), psg = sgs.length ? sgs.reduce((x, y) => x + y, 0) : null, isOpen = !!acOpen[pn];
+    h += `<tr class="acp" data-acpj="${esc(pn)}" style="cursor:pointer"><td style="${TH}"><span style="display:inline-block;width:16px">${isOpen ? '▾' : '▸'}</span>${esc(pn)}</td><td>${psg === null ? '<span class="mut">—</span>' : cr(psg)}</td><td>${cr(pa.budget)}</td><td>${cr(pa.earned)}</td><td>${pa.budget ? (pa.earned / pa.budget * 100).toFixed(0) : 0}%</td><td>${pA ? cr(pA.pm) : '<span class="mut">—</span>'}</td>${gapCell(pA)}<td>${pa.done} / ${pa.n}</td></tr>`;
+    if (isOpen) pt.forEach(t => {
       const a = acAgg(t.list), sg = acSigned(acMonth, t.p, t.b), A = acActual(t.list);
-      h += `<tr class="acr${t.k === acTow ? ' sel' : ''}" data-actow="${esc(t.k)}"><td style="padding-left:26px">${esc(towLabel(t.b))}</td><td>${sg === null ? '<span class="mut">—</span>' : cr(sg)}</td><td>${cr(a.budget)}</td><td>${cr(a.earned)}</td><td>${a.budget ? (a.earned / a.budget * 100).toFixed(0) : 0}%</td><td>${A ? cr(A.pm) : '<span class="mut">—</span>'}</td>${gapCell(A)}<td>${a.done} / ${a.n}</td></tr>`;
+      h += `<tr class="acr${acDet && t.k === acTow ? ' sel' : ''}" data-actow="${esc(t.k)}"><td style="padding-left:26px">${esc(towLabel(t.b))}</td><td>${sg === null ? '<span class="mut">—</span>' : cr(sg)}</td><td>${cr(a.budget)}</td><td>${cr(a.earned)}</td><td>${a.budget ? (a.earned / a.budget * 100).toFixed(0) : 0}%</td><td>${A ? cr(A.pm) : '<span class="mut">—</span>'}</td>${gapCell(A)}<td>${a.done} / ${a.n}</td></tr>`;
     });
   });
   h += '</tbody></table></div>';
+  const hMain = h; h = '';
   { const tl = towers.find(t => t.k === acTow); if (tl) h += `<div style="height:22px"></div><div class="stitle">Progress line <span class="fnote">${esc(tl.p)} · ${esc(towLabel(tl.b))} · Start → Complete · double-click to zoom</span></div><div class="box pad">${journeyLegend()}${journeyCard(tl.list, true, null)}</div>`; }
   // activity lines of the chosen tower, laid out like the Plan vs Achievement sheet
   const sel = towers.find(t => t.k === acTow), st = acAgg(sel.list);
@@ -1759,6 +1761,7 @@ function renderActivities() {
     i0 = j;
   }
   h += `</tbody><tfoot>${st.xn ? `<tr><td colspan="7">Out-of-plan work · counted as done, never added to the target</td><td class="xw">${inr(st.xo)}</td><td class="xw">${inr(st.xo)}</td></tr>` : ''}<tr><td>${st.xn ? 'Tower total (planned work as target)' : 'Tower total'}</td><td class="xn">${inr(st.budget)}</td><td></td><td></td><td></td><td class="xp">${st.budget ? (st.earned / st.budget * 100).toFixed(1) : 0}% done</td><td></td><td class="xw">${inr(st.earned)}</td><td class="xw">${inr(st.earned)}</td></tr></tfoot></table></div>`;
+  h = hMain + (acDet ? h : '');
   // weekly history
   const wk = acWeekly(all);
   h += `<div style="height:22px"></div><div class="stitle">Weekly progress <span class="fnote">All towers · ${esc(mlabel(acMonth))} · rebuilt from the weekly marks</span></div><div class="box scroll"><table><thead><tr><th>Week ending</th><th>Done</th><th>In progress</th><th>Work done</th><th>% of working target</th></tr></thead><tbody>${wk.map(w => `<tr><td>${esc(dlabel(w.d))}</td><td>${w.done}</td><td>${w.st}</td><td>${inr(w.earned)}</td><td>${w.pct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
@@ -1783,9 +1786,10 @@ $('app').addEventListener('click', e => {
   const gp = e.target.closest('[data-acgrp]');
   if (gp) { e.preventDefault(); const sel = acTowers(acMonth).find(t => t.k === acTow); if (sel) sel.list.filter(a => a.grp === gp.dataset.acgrp).forEach(a => acSet(a.id, {status:'100'})); keepScroll(render); return; }
   const rp = e.target.closest('[data-acrp]'); if (rp) { acR = acRangePreset(rp.dataset.acrp); keepScroll(render); return; }
-  const al = e.target.closest('[data-acl]'); if (al && $('acBar')) { acLvl = al.dataset.acl; if (acLvl === 'DEPT') acProj = null; else { const ss = acTowers(acMonth).map(t => t.p).filter((v, i, r) => r.indexOf(v) === i); acProj = acProj || ss[0] || null; } if (acLvl !== 'TOWER') acTow = null; render(); return; }
-  const am = e.target.closest('[data-acm]'); if (am && $('acBar')) { acMonth = am.dataset.acm; acTow = null; render(); return; }
-  const tw = e.target.closest('[data-actow]'); if (tw) { acTow = tw.dataset.actow; acProj = acTow.split('|')[0]; acLvl = 'TOWER'; render(); return; }
+  const al = e.target.closest('[data-acl]'); if (al && $('acBar')) { acLvl = al.dataset.acl; if (acLvl === 'DEPT') acProj = null; else { const ss = acTowers(acMonth).map(t => t.p).filter((v, i, r) => r.indexOf(v) === i); acProj = acProj || ss[0] || null; } if (acLvl !== 'TOWER') acTow = null; acDet = acLvl === 'TOWER'; if (acDet && acProj) acOpen[acProj] = true; render(); return; }
+  const am = e.target.closest('[data-acm]'); if (am && $('acBar')) { acMonth = am.dataset.acm; acTow = null; acDet = false; render(); return; }
+  const pj = e.target.closest('[data-acpj]'); if (pj) { const pn = pj.dataset.acpj; acOpen[pn] = !acOpen[pn]; if (!acOpen[pn] && acTow && acTow.split('|')[0] === pn) acDet = false; keepScroll(render); return; }
+  const tw = e.target.closest('[data-actow]'); if (tw) { acTow = tw.dataset.actow; acProj = acTow.split('|')[0]; acLvl = 'TOWER'; acDet = true; acOpen[acProj] = true; render(); return; }
   if (e.target.id === 'acSave') acSave();
   else if (e.target.id === 'acDisc') { acEdits = {}; keepScroll(render); }
   else if (e.target.id === 'acImpGo') acImport();
@@ -1804,9 +1808,9 @@ $('app').addEventListener('input', e => {
 });
 $('app').addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'acMonth') { acMonth = t.value; acTow = null; render(); }
-  else if (t.id === 'acProj') { acProj = t.value || null; acTow = null; render(); }
-  else if (t.id === 'acTowSel') { acTow = t.value; render(); }
+  if (t.id === 'acMonth') { acMonth = t.value; acTow = null; acDet = false; render(); }
+  else if (t.id === 'acProj') { acProj = t.value || null; acTow = null; acDet = false; render(); }
+  else if (t.id === 'acTowSel') { acTow = t.value; acDet = true; acOpen[acTow.split('|')[0]] = true; render(); }
   else if (t.id === 'acRFrom' || t.id === 'acRTo') { acR = acR || acRangePreset('W'); if (t.id === 'acRFrom') acR.from = t.value; else acR.to = t.value; acR.pre = ''; if (acR.from && acR.to && acR.from > acR.to) { const x = acR.from; acR.from = acR.to; acR.to = x; } keepScroll(render); }
   else if (t.id === 'acOn') acOn = t.value;
   else if (t.id === 'acFile' && t.files && t.files[0]) acLoad(t.files[0]);
@@ -1972,7 +1976,7 @@ function cdWork() {
 }
 
 // ─── LOGIN / LOAD ────────────────────────────────────────────────
-function stamp() { const n = new Date(); $('refAt').textContent = 'Version 29 Dec · Plan locked to signed-off Q3 · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
+function stamp() { const n = new Date(); $('refAt').textContent = 'Version 29 Dec (2) · Plan locked to signed-off Q3 · Refreshed ' + n.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) + ' · ' + n.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}); }
 function showUser() {
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = '';
   $('userChip').textContent = user.name + ' · ' + user.role;
@@ -2239,7 +2243,7 @@ async function load() {
 function signOut(keepMsg) {
   try { sessionStorage.removeItem('et_u'); sessionStorage.removeItem('et_co'); } catch (e) {}
   if ($('coSeg')) $('coSeg').style.display = 'none'; document.body.classList.remove('nex');
-  user = null; pin = ''; ACSYNC = null; acR = null; DATA = null; co = 'MLL'; NEX = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acProj = null; acLvl = 'DEPT'; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
+  user = null; pin = ''; ACSYNC = null; acR = null; DATA = null; co = 'MLL'; NEX = null; edits = {}; acEdits = {}; acMonth = null; acTow = null; acProj = null; acLvl = 'DEPT'; acOpen = {}; acDet = false; acImp = null; curQ = null; curFY = null; setQ = null; setRows = null; setDirty = false; setWhy = ''; cd = {level:'DEPT', project:null, tower:null, view:'C', sel:null, fc:true, pace:null, rs:'n', rsOpen:null};
   $('userChip').style.display = $('refBtn').style.display = $('outBtn').style.display = 'none';
   $('app').innerHTML = '<div class="msg">Sign in to view the signed-off targets.</div>';
   $('savebar').classList.remove('show'); $('login').classList.add('show');
