@@ -176,6 +176,28 @@ select.rsn{border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inh
 .cgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .cgrid2 label{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);font-weight:600}
 .cgrid2 input{display:block;width:100%;margin-top:3px;border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;text-align:right}
+.trd .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0 6px}
+.trd .kpi{background:#fff;border:1px solid var(--line,#e6e9ef);border-radius:14px;padding:14px 16px}
+.trd .kpi .k{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#667}
+.trd .kpi .v{font-size:26px;font-weight:800;margin:4px 0 2px;color:#191919}
+.trd .kpi .s{font-size:12px;color:#667}
+.trd .stitle{margin-top:26px}.trdbar{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:4px 0 6px}
+.trdgrp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.trdchip{border:1px solid #d5dbe5;background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:#334;display:inline-flex;gap:6px;align-items:center}
+.trdchip.on{background:#191919;color:#fff;border-color:#191919}
+.trdchip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.trdbox{position:relative}
+.trdtip{display:none;position:absolute;z-index:5;background:#191919;color:#fff;font-size:12px;line-height:1.5;padding:9px 12px;border-radius:10px;pointer-events:none;max-width:250px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.trdins{margin:0;padding-left:18px;line-height:1.75;font-size:13.5px}
+.trd2{display:grid;grid-template-columns:minmax(300px,1fr) minmax(360px,1.3fr);gap:14px}
+@media(max-width:900px){.trd2{grid-template-columns:1fr}}
+.trdrow{display:grid;grid-template-columns:70px 1fr 96px 60px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
+.trdb{background:#eef1f6;border-radius:6px;height:16px;overflow:hidden}.trdb i{display:block;height:100%;border-radius:6px}
+.trdv{text-align:right;font-weight:700}.trdg{font-size:12px;color:#445}
+.trddot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.trdtag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:#eef1f6;color:#445;white-space:nowrap}
+.trdtag.up{background:#e3f0fd;color:#14609f}.trdtag.down{background:#fff2d6;color:#8a5a00}.trdtag.new{background:#dcf6ee;color:#0b6b57}.trdtag.ended{background:#edeef1;color:#667}
+.trdhm td,.trdhm th{text-align:center;padding:7px 6px;font-size:12px}.trdhm td{border:1px solid #fff}.trdtot td{border-top:2px solid #d5dbe5}
 </style>
 </head>
 <body>
@@ -2012,13 +2034,162 @@ async function nxCall(action, payload, msg) {
   try { const d = await api(action, Object.assign({userId:user.id, pin}, payload)); setNex(d); nexBillEdit = null; nexPrjEdit = null; nexTg = {}; nexBusy = false; toast(msg); render(); return d; }
   catch (e) { nexBusy = false; if ($('nxErr')) $('nxErr').textContent = e.message; else toast(e.message); return false; }
 }
+/* ===== NEXUS · TRENDS (cost centres, month-wise expenses, read live from the Cost Centres Google Sheet) ===== */
+let TRD = null, TRDM = null, trdBusy = false, trdErr = '', trdMetric = 'TOT', trdSel = null, trdView = 'STACK', trdTips = {};
+const TRD_COL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'], TRD_METRIC = {TOT:'Total cost', PUR:'Purchase', DIR:'Direct expenses', IND:'Indirect expenses'};
+const trdKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^mithilaphasei$/, 'mithila1').replace(/^mithilaphaseii$/, 'mithila2').replace(/^mithila0?1$/, 'mithila1').replace(/^mithila0?2$/, 'mithila2');
+const trC = v => { const a = Math.abs(v), s = v < 0 ? '-' : ''; return a >= 1e7 ? s + '₹' + (a / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? s + '₹' + (a / 1e5).toFixed(1) + ' L' : s + '₹' + Math.round(a).toLocaleString('en-IN'); };
+const trPc = (a, b) => b > 0 ? (a - b) / b * 100 : null, trPt = x => x === null ? '—' : (x >= 0 ? '▲ ' : '▼ ') + Math.abs(x).toFixed(0) + '%';
+const trAdd = (mo, k) => { let y = +mo.slice(0, 4), m = +mo.slice(5, 7) - 1 + k; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + String(m + 1).padStart(2, '0'); };
+const trFy = mo => { const y = +mo.slice(0, 4), m = +mo.slice(5, 7); return m >= 4 ? y : y - 1; }, trFyL = y => 'FY ' + String(y).slice(2) + '-' + String(y + 1).slice(2);
+const trVal = (c, mo, mt) => { const x = c.by[mo]; if (!x) return 0; return mt === 'PUR' ? x.p : mt === 'DIR' ? x.d : mt === 'IND' ? x.i : x.p + x.d + x.i; };
+function trdBuild(rows) {
+  const by = {}; rows.forEach(r => { const c = by[r.cc] || (by[r.cc] = {name:r.cc, cat:r.cat || '', code:r.code, by:{}}); const x = c.by[r.mo] || (c.by[r.mo] = {p:0, d:0, i:0}); x.p += r.pur; x.d += r.dir; x.i += r.ind; });
+  const ccs = Object.values(by); ccs.forEach(c => { c.total = Object.keys(c.by).reduce((a, m) => a + trVal(c, m, 'TOT'), 0); c.first = Object.keys(c.by).sort()[0]; });
+  ccs.sort((a, b) => b.total - a.total);
+  const all = rows.map(r => r.mo).sort(); if (!all.length) return {ccs:[], months:[], neg:0};
+  const months = []; for (let m = all[0]; m <= all[all.length - 1]; m = trAdd(m, 1)) months.push(m);
+  const neg = rows.filter(r => r.pur < 0 || r.dir < 0 || r.ind < 0).length;
+  return {ccs, months, neg, rows:rows.length};
+}
+async function nxLoadCost(silent) {
+  if (trdBusy) return; trdBusy = true; if (!silent) trdErr = '';
+  try { const d = await api('nexusCostLive', {userId:user.id, pin}); setNex(d); TRD = {rows:d.costRows || [], name:d.costName, tab:d.costTab, at:d.costAt}; TRDM = trdBuild(TRD.rows); trdErr = ''; if (!trdSel) trdSel = null; }
+  catch (e) { trdErr = e.message; }
+  trdBusy = false; if (co === 'NEX' && nexTab === 'TRD') render();
+}
+setInterval(() => { if (user && co === 'NEX' && nexTab === 'TRD' && !document.hidden && TRD) nxLoadCost(true); }, 120000);
+function trdProj(c) { const k = trdKey(c.name); return (NEX.projects || []).find(p => trdKey(p.name) === k || trdKey(p.link) === k) || null; }
+function trdSvgStack(M, sel, mt, stack) {
+  const W = 1000, H = 330, L = 64, R = 16, T = 18, B = 40, n = M.months.length, pw = W - L - R, ph = H - T - B, bw = pw / n;
+  const tot = M.months.map(m => sel.reduce((a, c) => a + trVal(c, m, mt), 0)), ma = tot.map((v, i) => i >= 2 ? (tot[i] + tot[i - 1] + tot[i - 2]) / 3 : null);
+  const mx = Math.max.apply(null, tot.concat([1])), step = Math.pow(10, Math.floor(Math.log10(mx))), nice = [1, 2, 2.5, 5, 10].map(f => f * step).find(v => v * 5 >= mx) || step * 10, top = Math.ceil(mx / nice) * nice, y = v => T + ph - v / top * ph, x = i => L + i * bw;
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="trdsvg" data-trdsvg="main" style="width:100%;height:auto;display:block">`;
+  for (let v = 0; v <= top + 1; v += nice) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e8ef"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#667">${v === 0 ? '0' : v >= 1e7 ? (v / 1e7) + ' Cr' : (v / 1e5) + ' L'}</text>`;
+  M.months.forEach((m, i) => {
+    let acc = 0;
+    if (stack) sel.forEach(c => { const v = trVal(c, m, mt); if (v <= 0) return; const ci = M.ccs.indexOf(c); s += `<rect x="${x(i) + bw * 0.14}" width="${bw * 0.72}" y="${y(acc + v)}" height="${Math.max(0, y(acc) - y(acc + v) - 0.8)}" fill="${TRD_COL[ci] || '#9aa4b2'}"/>`; acc += v; });
+    else if (tot[i] > 0) s += `<rect x="${x(i) + bw * 0.14}" width="${bw * 0.72}" y="${y(tot[i])}" height="${y(0) - y(tot[i])}" rx="2" fill="#257de0" opacity=".75"/>`;
+    if (m.slice(5) === '04' || i === 0 || i % 3 === 0) s += `<text x="${x(i) + bw / 2}" y="${H - 20}" text-anchor="middle" font-size="10.5" fill="#667">${mlabel(m)}</text>`;
+    if (m.slice(5) === '04' && i) s += `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T + ph}" stroke="#c8d0dc" stroke-dasharray="3 3"/><text x="${x(i) + 4}" y="${T + 10}" font-size="10" fill="#889">${trFyL(+m.slice(0, 4))}</text>`;
+  });
+  const pts = ma.map((v, i) => v === null ? null : [x(i) + bw / 2, y(v)]).filter(Boolean); if (pts.length > 1) s += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#191919" stroke-width="2.2" stroke-linejoin="round"/>`;
+  s += `<line id="trdX" y1="${T}" y2="${T + ph}" stroke="#667" stroke-dasharray="2 2" style="display:none"/><rect data-trdbox="${L},${bw},${n}" x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent"/></svg>`;
+  trdTips.main = M.months.map((m, i) => `<b>${esc(mlabel(m))}</b> · ${trC(tot[i])}${i ? ' <span style="color:#889">' + trPt(trPc(tot[i], tot[i - 1])) + ' vs ' + mlabel(M.months[i - 1]) + '</span>' : ''}<br>` + sel.map(c => [c, trVal(c, m, mt)]).filter(a => a[1] > 0).sort((a, b) => b[1] - a[1]).map(a => `<span style="color:${TRD_COL[M.ccs.indexOf(a[0])] || '#9aa4b2'}">●</span> ${esc(a[0].name)} ${trC(a[1])}`).join('<br>') + (ma[i] !== null ? `<br><span style="color:#889">3-month average ${trC(ma[i])}</span>` : ''));
+  return {svg:s, tot, ma};
+}
+function trdSvgMix(M, sel) {
+  const W = 1000, H = 230, L = 64, R = 16, T = 12, B = 34, n = M.months.length, pw = W - L - R, ph = H - T - B, bw = pw / n, cols = ['#257de0', '#f47230', '#00b894'];
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="trdsvg" data-trdsvg="mix" style="width:100%;height:auto;display:block">`;
+  [0, 25, 50, 75, 100].forEach(v => { const yy = T + ph - v / 100 * ph; s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#e3e8ef"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#667">${v}%</text>`; });
+  trdTips.mix = [];
+  M.months.forEach((m, i) => {
+    const v = ['PUR', 'DIR', 'IND'].map(k => Math.max(0, sel.reduce((a, c) => a + trVal(c, m, k), 0))), t = v[0] + v[1] + v[2]; let acc = 0;
+    if (t > 0) v.forEach((q, k) => { const hh = q / t * ph; s += `<rect x="${L + i * bw + bw * 0.14}" width="${bw * 0.72}" y="${T + ph - acc - hh}" height="${Math.max(0, hh - 0.8)}" fill="${cols[k]}"/>`; acc += hh; });
+    if (i === 0 || i % 3 === 0) s += `<text x="${L + i * bw + bw / 2}" y="${H - 14}" text-anchor="middle" font-size="10.5" fill="#667">${mlabel(m)}</text>`;
+    trdTips.mix.push(`<b>${esc(mlabel(m))}</b><br>` + (t > 0 ? ['Purchase', 'Direct', 'Indirect'].map((nm, k) => `<span style="color:${cols[k]}">●</span> ${nm} ${(v[k] / t * 100).toFixed(1)}% · ${trC(v[k])}`).join('<br>') : 'no cost entered'));
+  });
+  s += `<line id="trdX2" y1="${T}" y2="${T + ph}" stroke="#667" stroke-dasharray="2 2" style="display:none"/><rect data-trdbox="${L},${bw},${n}" x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent"/></svg>`;
+  return s;
+}
+function trdSpark(c, M, mt) {
+  const vs = M.months.slice(-12).map(m => trVal(c, m, mt)), mx = Math.max.apply(null, vs.concat([1])), w = 96, h = 26;
+  const pts = vs.map((v, i) => [(i / (vs.length - 1 || 1)) * (w - 4) + 2, h - 3 - v / mx * (h - 6)]);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts.map(p => p.map(z => z.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#257de0" stroke-width="1.8"/><circle cx="${pts[pts.length - 1][0].toFixed(1)}" cy="${pts[pts.length - 1][1].toFixed(1)}" r="2.4" fill="#257de0"/></svg>`;
+}
+function nxTrends() {
+  if (!TRD && !trdBusy && !trdErr) nxLoadCost();
+  if (trdErr === 'costNotSet') return `<div class="msg"><b>One step is needed to switch on Trends.</b><br>Trends read the month-wise expenses straight from your <i>Nexus Buildcorp Cost Centres</i> Google Sheet (tab <b>Data_Entry</b>).<br>1) Open that sheet and copy the long ID from its web address (the text between <b>/d/</b> and <b>/edit</b>).<br>2) In the Schedule Control Apps Script, paste it into <b>NEX_COST_SHEET_ID</b> near the top (inside the quotes), save, and run <b>nexCostAuthorize</b> once.<br>3) Deploy → Manage deployments → pencil → New version → Deploy, then press Refresh here.</div>`;
+  if (trdErr) return `<div class="msg err">Could not read the Cost Centres sheet: ${esc(trdErr)}<br><button class="btn" id="trdRetry" style="margin-top:10px">Try again</button></div>`;
+  if (!TRD) return '<div class="msg">Reading the Cost Centres sheet…</div>';
+  const M = TRDM; if (!M.months.length) return '<div class="msg">The Cost Centres sheet has no month with a cost yet.</div>';
+  const mt = trdMetric, ccs = M.ccs, sel = trdSel ? ccs.filter(c => trdSel.has(c.name)) : ccs.slice(), n = M.months.length, Lm = M.months[n - 1], Pm = n > 1 ? M.months[n - 2] : null, stack = trdView === 'STACK';
+  const tot = m => sel.reduce((a, c) => a + trVal(c, m, mt), 0), fyL = trFy(Lm), ytdM = M.months.filter(m => trFy(m) === fyL), pyM = ytdM.map(m => trAdd(m, -12)), ytd = ytdM.reduce((a, m) => a + tot(m), 0), pyT = pyM.reduce((a, m) => a + tot(m), 0), pyOk = pyM[0] >= M.months[0];
+  const last3 = [0, 1, 2].map(k => tot(M.months[n - 1 - k])).reduce((a, b) => a + b, 0) / 3, prev3 = n >= 6 ? [3, 4, 5].map(k => tot(M.months[n - 1 - k])).reduce((a, b) => a + b, 0) / 3 : 0;
+  const peakI = M.months.reduce((b, m, i) => tot(m) > tot(M.months[b]) ? i : b, 0), allT = M.months.reduce((a, m) => a + tot(m), 0);
+  const active = sel.filter(c => trVal(c, Lm, mt) > 0), topC = active.slice().sort((a, b) => trVal(b, Lm, mt) - trVal(a, Lm, mt))[0];
+  const tile = (k, v, sub, acc) => `<div class="kpi"><div class="k">${k}</div><div class="v"${acc ? ` style="color:${acc}"` : ''}>${v}</div><div class="s">${sub}</div></div>`;
+  let h = `<div class="trd">`;
+  h += `<div class="trdbar"><div class="trdgrp"><span class="fnote">Show</span>${Object.keys(TRD_METRIC).map(k => `<button class="trdchip${mt === k ? ' on' : ''}" data-trdm="${k}">${TRD_METRIC[k]}</button>`).join('')}</div><div class="trdgrp"><span class="fnote">Cost centres</span><button class="trdchip" data-trdall="1">All</button><button class="trdchip" data-trdnone="1">None</button>${ccs.map((c, i) => `<button class="trdchip${!trdSel || trdSel.has(c.name) ? ' on' : ''}" data-trdcc="${esc(c.name)}"><i style="background:${TRD_COL[i] || '#9aa4b2'}"></i>${esc(c.name)}</button>`).join('')}</div><span class="fnote" style="margin-left:auto">Data up to <b>${esc(mlabel(Lm))}</b> · read live from “${esc(TRD.name || 'Cost Centres sheet')}” · ${esc(TRD.at || '')}</span></div>`;
+  h += `<div class="kpis">` + tile('Latest month · ' + esc(mlabel(Lm)), trC(tot(Lm)), Pm ? trPt(trPc(tot(Lm), tot(Pm))) + ' vs ' + esc(mlabel(Pm)) + ' (' + trC(tot(Pm)) + ')' : '') + tile(trFyL(fyL) + ' so far', trC(ytd), pyOk && pyT > 0 ? trPt(trPc(ytd, pyT)) + ' vs same months last year (' + trC(pyT) + ')' : 'no same-period data last year') + tile('3-month run-rate', trC(last3) + '<span class="fnote"> / month</span>', (prev3 > 0 ? trPt(trPc(last3, prev3)) + ' vs the 3 months before · ' : '') + 'yearly pace ' + trC(last3 * 12)) + tile('Peak month', trC(tot(M.months[peakI])), esc(mlabel(M.months[peakI])) + ' · latest is ' + (tot(M.months[peakI]) > 0 ? (tot(Lm) / tot(M.months[peakI]) * 100).toFixed(0) : 0) + '% of peak') + tile('Cost centres active', active.length + '<span class="fnote"> of ' + sel.length + '</span>', topC ? 'largest: ' + esc(topC.name) + ' ' + (trVal(topC, Lm, mt) / Math.max(1, tot(Lm)) * 100).toFixed(0) + '% of latest month' : 'no cost in the latest month') + tile('Cost to date', trC(allT), n + ' months · ' + esc(mlabel(M.months[0])) + ' to ' + esc(mlabel(Lm))) + `</div>`;
+  // insights
+  const ins = [], mom = Pm ? ccs.map(c => [c, trVal(c, Lm, mt) - trVal(c, Pm, mt)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])) : [];
+  if (Pm && mom.length && Math.abs(mom[0][1]) > 0) { const c = mom[0][0], p = trdProj(c), ended = p && p.endDate && p.endDate.slice(0, 7) <= Lm && mom[0][1] < 0; ins.push(`<b>${esc(mlabel(Lm))}</b> cost was ${trC(tot(Lm))}, ${trPt(trPc(tot(Lm), tot(Pm)))} vs ${esc(mlabel(Pm))}. The biggest mover is <b>${esc(c.name)}</b> (${mom[0][1] > 0 ? '+' : '−'}${trC(Math.abs(mom[0][1]))})${ended ? ', whose contract end date (' + esc(dlabel(p.endDate)) + ') has passed' : ''}.`); }
+  if (pyOk && pyT > 0) ins.push(`${trFyL(fyL)} so far (${esc(mlabel(ytdM[0]))}–${esc(mlabel(Lm))}) is <b>${trC(ytd)}</b>, ${trPt(trPc(ytd, pyT))} on the same months of last year (${trC(pyT)}).`);
+  if (n >= 6 && prev3 > 0) ins.push(`Run-rate over the last 3 months is <b>${trC(last3)}</b> a month, ${trPt(trPc(last3, prev3))} on the 3 months before. At this pace the year closes near <b>${trC(ytd + last3 * (12 - ytdM.length))}</b> for ${trFyL(fyL)}.`);
+  const tags = ccs.map(c => ({c, t:trdTag(c, M, mt, Lm)})), up = tags.filter(x => x.t.k === 'up'), dn = tags.filter(x => x.t.k === 'down'), nw = tags.filter(x => x.t.k === 'new'), gone = tags.filter(x => x.t.k === 'ended' && trVal(x.c, M.months[Math.max(0, n - 4)], mt) + trVal(x.c, M.months[Math.max(0, n - 5)], mt) > 0);
+  if (up.length) ins.push(`Ramping up: ${up.map(x => '<b>' + esc(x.c.name) + '</b> (' + x.t.txt + ')').join(', ')}.`);
+  if (dn.length) ins.push(`Tapering: ${dn.map(x => '<b>' + esc(x.c.name) + '</b> (' + x.t.txt + ')').join(', ')}.`);
+  if (nw.length) ins.push(`New cost centres in the last 3 months: ${nw.map(x => '<b>' + esc(x.c.name) + '</b> from ' + esc(mlabel(x.c.first))).join(', ')}.`);
+  if (gone.length) ins.push(`Stopped recently: ${gone.map(x => '<b>' + esc(x.c.name) + '</b>').join(', ')} had cost earlier in the last 5 months but none in ${esc(mlabel(Lm))}.`);
+  const ytdBy = ccs.map(c => [c, ytdM.reduce((a, m) => a + trVal(c, m, mt), 0)]).sort((a, b) => b[1] - a[1]), ytdAll = ytdBy.reduce((a, x) => a + x[1], 0);
+  if (ytdAll > 0 && ytdBy.length > 1) ins.push(`Concentration: <b>${esc(ytdBy[0][0].name)}</b> is ${(ytdBy[0][1] / ytdAll * 100).toFixed(0)}% of ${trFyL(fyL)} cost, and the top two (${esc(ytdBy[0][0].name)} and ${esc(ytdBy[1][0].name)}) together ${((ytdBy[0][1] + ytdBy[1][1]) / ytdAll * 100).toFixed(0)}%.`);
+  const mixF = y => { const ms = M.months.filter(m => trFy(m) === y), p = ms.reduce((a, m) => a + ccs.reduce((b, c) => b + trVal(c, m, 'PUR'), 0), 0), d = ms.reduce((a, m) => a + ccs.reduce((b, c) => b + trVal(c, m, 'DIR'), 0), 0), i = ms.reduce((a, m) => a + ccs.reduce((b, c) => b + trVal(c, m, 'IND'), 0), 0), t = p + d + i; return t > 0 ? {p:p / t * 100, d:d / t * 100, i:i / t * 100} : null; };
+  const mx0 = mixF(fyL), mx1 = mixF(fyL - 1); if (mx0) ins.push(`Cost mix in ${trFyL(fyL)}: purchase ${mx0.p.toFixed(0)}%, direct expenses ${mx0.d.toFixed(0)}%, indirect ${mx0.i.toFixed(1)}%${mx1 ? ' (last year ' + mx1.p.toFixed(0) + '% / ' + mx1.d.toFixed(0) + '% / ' + mx1.i.toFixed(1) + '%)' : ''}.`);
+  const withC = ccs.map(c => [c, trdProj(c)]).filter(x => x[1] && x[1].contract > 0).map(x => [x[0], x[1], x[0].total / x[1].contract * 100]).sort((a, b) => b[2] - a[2]);
+  if (withC.length) ins.push(`Cost to date as a share of contract value: ${withC.slice(0, 3).map(x => '<b>' + esc(x[0].name) + '</b> ' + x[2].toFixed(0) + '%').join(', ')}${withC[0][1].endDate && withC[0][1].endDate.slice(0, 7) <= Lm ? ' · ' + esc(withC[0][0].name) + ' has passed its end date (' + esc(dlabel(withC[0][1].endDate)) + ')' : ''}.`);
+  h += `<div class="stitle">What the numbers say</div><div class="box" style="padding:14px 18px"><ul class="trdins">${ins.map(x => '<li>' + x + '</li>').join('')}</ul></div>`;
+  // main chart
+  trdTips = {}; const ch = trdSvgStack(M, sel, mt, stack);
+  h += `<div class="stitle">Month-wise ${esc(TRD_METRIC[mt].toLowerCase())} <span class="fnote">${stack ? 'each colour is a cost centre' : 'all selected cost centres together'} · black line = 3-month average · hover a month for details</span><span style="margin-left:auto"><button class="trdchip${stack ? ' on' : ''}" data-trdv="STACK">By cost centre</button><button class="trdchip${!stack ? ' on' : ''}" data-trdv="TOT">Total only</button></span></div><div class="box trdbox" style="padding:14px 16px 8px">${ch.svg}<div id="trdTip" class="trdtip"></div></div>`;
+  // like for like + quarter table
+  const fys = []; M.months.forEach(m => { const y = trFy(m); if (fys.indexOf(y) < 0) fys.push(y); });
+  const mxF = Math.max.apply(null, fys.map(y => ytdM.map(m => trAdd(m, (y - fyL) * 12)).reduce((a, m) => a + tot(m), 0)).concat([1]));
+  h += `<div class="stitle">Year on year <span class="fnote">like-for-like: the same months (${esc(mlabel(ytdM[0]))} to ${esc(mlabel(Lm))}) in every financial year, so a part-year is never set against a full year</span></div><div class="trd2"><div class="box" style="padding:14px 18px">` + fys.map((y, k) => { const ms = ytdM.map(m => trAdd(m, (y - fyL) * 12)), v = ms.reduce((a, m) => a + tot(m), 0), pv = k ? ytdM.map(m => trAdd(m, (y - 1 - fyL) * 12)).reduce((a, m) => a + tot(m), 0) : 0, full = M.months.filter(m => trFy(m) === y).reduce((a, m) => a + tot(m), 0); return `<div class="trdrow"><span class="trdl">${trFyL(y)}</span><div class="trdb"><i style="width:${v / mxF * 100}%;background:${y === fyL ? '#257de0' : '#9db8d8'}"></i></div><span class="trdv">${trC(v)}</span><span class="trdg">${k && pv > 0 ? trPt(trPc(v, pv)) : ''}</span></div>`; }).join('') + `</div>`;
+  const qrows = fys.map(y => { const qs = [0, 1, 2, 3].map(q => { const ms = [0, 1, 2].map(k => trAdd(y + '-04', q * 3 + k)).filter(m => M.months.indexOf(m) >= 0); const v = ms.reduce((a, m) => a + tot(m), 0); return {v, part:ms.length < 3 && ms.length > 0 && ms.indexOf(Lm) >= 0, has:ms.length > 0 && v !== 0}; }); return `<tr><td style="text-align:left"><b>${trFyL(y)}</b></td>${qs.map(q => `<td>${q.has ? trC(q.v) + (q.part ? '<div class="fnote">so far</div>' : '') : '<span class="mut">—</span>'}</td>`).join('')}<td><b>${trC(qs.reduce((a, q) => a + q.v, 0))}</b></td></tr>`; }).join('');
+  h += `<div class="box scroll"><table><thead><tr><th style="text-align:left">Quarter-wise</th><th>Q1 · Apr–Jun</th><th>Q2 · Jul–Sep</th><th>Q3 · Oct–Dec</th><th>Q4 · Jan–Mar</th><th>Year so far</th></tr></thead><tbody>${qrows}</tbody></table></div></div>`;
+  // mix
+  h += `<div class="stitle">Cost mix over time <span class="fnote"><span style="color:#257de0">●</span> purchase · <span style="color:#f47230">●</span> direct expenses · <span style="color:#00b894">●</span> indirect · share of each month's total (selected cost centres)</span></div><div class="box trdbox" style="padding:14px 16px 8px">${trdSvgMix(M, sel)}<div id="trdTip2" class="trdtip"></div></div>`;
+  // league
+  const lg = ccs.map((c, i) => { const p = trdProj(c), t = tags[i].t, v3 = [0, 1, 2].map(k => trVal(c, M.months[n - 1 - k], mt)).reduce((a, b) => a + b, 0) / 3, y3 = n >= 6 ? [3, 4, 5].map(k => trVal(c, M.months[n - 1 - k], mt)).reduce((a, b) => a + b, 0) / 3 : 0, tt = M.months.reduce((a, m) => a + trVal(c, m, mt), 0), yy = ytdM.reduce((a, m) => a + trVal(c, m, mt), 0), pk = M.months.reduce((b, m) => trVal(c, m, mt) > trVal(c, b, mt) ? m : b, M.months[0]);
+    return `<tr><td style="text-align:left">${i + 1}</td><td style="text-align:left"><i class="trddot" style="background:${TRD_COL[i] || '#9aa4b2'}"></i><b>${esc(c.name)}</b><div class="fnote">${esc(c.cat)}</div></td><td>${tt ? trC(tt) : '<span class="mut">—</span>'}</td><td>${yy ? trC(yy) : '<span class="mut">—</span>'}<div class="fnote">${ytdAll > 0 && yy ? (yy / ytdAll * 100).toFixed(0) + '% of total' : ''}</div></td><td>${trC(trVal(c, Lm, mt))}</td><td>${trC(v3)}</td><td>${y3 > 0 ? trPt(trPc(v3, y3)) : '<span class="mut">—</span>'}</td><td>${trVal(c, pk, mt) > 0 ? trC(trVal(c, pk, mt)) + '<div class="fnote">' + esc(mlabel(pk)) + '</div>' : '<span class="mut">—</span>'}</td><td>${p && p.contract ? trC(p.contract) + '<div class="fnote">' + (c.total / p.contract * 100).toFixed(0) + '% of contract spent</div>' : '<span class="mut">—</span>'}</td><td>${trdSpark(c, M, mt)}</td><td style="text-align:left"><span class="trdtag ${t.k}">${t.lbl}</span></td></tr>`; }).join('');
+  h += `<div class="stitle">Cost centres <span class="fnote">${esc(TRD_METRIC[mt])} · every cost centre in the sheet, largest first · sparkline = last 12 months</span></div><div class="box scroll"><table><thead><tr><th style="text-align:left">#</th><th style="text-align:left">Cost centre</th><th>Cost to date</th><th>${trFyL(fyL)} so far</th><th>${esc(mlabel(Lm))}</th><th>3-month avg</th><th>vs 3 months before</th><th>Peak month</th><th>Contract value</th><th>Last 12 months</th><th style="text-align:left">Trend</th></tr></thead><tbody>${lg}</tbody></table></div>`;
+  // heatmap
+  const hm = M.months.slice(-12);
+  h += `<div class="stitle">Heat map <span class="fnote">₹ lakh per month · darker = higher for that cost centre · last 12 months</span></div><div class="box scroll"><table class="trdhm"><thead><tr><th style="text-align:left">Cost centre</th>${hm.map(m => `<th>${esc(mlabel(m))}</th>`).join('')}</tr></thead><tbody>${ccs.map(c => { const mxr = Math.max.apply(null, hm.map(m => trVal(c, m, mt)).concat([1])); return `<tr><td style="text-align:left"><b>${esc(c.name)}</b></td>${hm.map(m => { const v = trVal(c, m, mt), a = v > 0 ? 0.10 + 0.78 * v / mxr : 0; return `<td style="background:rgba(37,125,224,${a.toFixed(2)});color:${a > 0.5 ? '#fff' : '#191919'}">${v ? (v / 1e5).toFixed(1) : '<span class="mut">·</span>'}</td>`; }).join('')}</tr>`; }).join('')}<tr class="trdtot"><td style="text-align:left"><b>All</b></td>${hm.map(m => `<td><b>${(ccs.reduce((a, c) => a + trVal(c, m, mt), 0) / 1e5).toFixed(1)}</b></td>`).join('')}</tr></tbody></table></div>`;
+  // category
+  const cats = {}; ccs.forEach(c => { const k = c.cat || '—'; const o = cats[k] || (cats[k] = {k, n:0, tt:0, yy:0, ll:0, pp:0}); o.n++; o.tt += M.months.reduce((a, m) => a + trVal(c, m, mt), 0); o.yy += ytdM.reduce((a, m) => a + trVal(c, m, mt), 0); o.ll += trVal(c, Lm, mt); if (Pm) o.pp += trVal(c, Pm, mt); });
+  h += `<div class="stitle">By client company <span class="fnote">the Category column of the sheet</span></div><div class="box scroll"><table><thead><tr><th style="text-align:left">Company</th><th>Cost centres</th><th>Cost to date</th><th>${trFyL(fyL)} so far</th><th>Share</th><th>${esc(mlabel(Lm))}</th><th>vs ${Pm ? esc(mlabel(Pm)) : ''}</th></tr></thead><tbody>${Object.values(cats).sort((a, b) => b.tt - a.tt).map(o => `<tr><td style="text-align:left"><b>${esc(o.k)}</b></td><td>${o.n}</td><td>${trC(o.tt)}</td><td>${trC(o.yy)}</td><td>${ytdAll > 0 ? (o.yy / ytdAll * 100).toFixed(0) + '%' : '—'}</td><td>${trC(o.ll)}</td><td>${Pm && o.pp > 0 ? trPt(trPc(o.ll, o.pp)) : '<span class="mut">—</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+  // notes
+  const notes = []; notes.push(`Months after ${esc(mlabel(Lm))} are empty in the sheet, so they are left out (not shown as zero cost).`); if (M.neg) notes.push(`${M.neg} month-entries have a negative amount (credit notes or reversals); they are included as entered.`);
+  const idle = TRD.rows.length ? [] : []; const unl = ccs.filter(c => !trdProj(c)).map(c => c.name); if (unl.length) notes.push(`No matching Nexus project (for contract value) for: ${esc(unl.join(', '))}. A cost centre is matched to a project by name, e.g. “Mithila Phase I” to “Mithila-1”.`);
+  h += `<div class="fnote" style="margin:10px 0 4px">${notes.join(' · ')}</div></div>`;
+  return h;
+}
+function trdTag(c, M, mt, Lm) {
+  const n = M.months.length, v = k => trVal(c, M.months[n - 1 - k], mt), a3 = (v(0) + v(1) + v(2)) / 3, p3 = n >= 6 ? (v(3) + v(4) + v(5)) / 3 : 0, last = [...M.months].reverse().find(m => trVal(c, m, mt) > 0), p = trdProj(c);
+  const ch = p3 > 0 ? (a3 - p3) / p3 * 100 : null, ended = p && p.endDate && p.endDate.slice(0, 7) <= Lm;
+  if (c.first && M.months.indexOf(c.first) >= n - 3) return {k:'new', lbl:'New · from ' + mlabel(c.first), txt:''};
+  if (v(0) === 0) return {k:'ended', lbl:last ? 'No cost since ' + mlabel(last) : 'No cost', txt:''};
+  if (ch !== null && ch > 15) return {k:'up', lbl:'Ramping up', txt:'3-month average +' + ch.toFixed(0) + '%'};
+  if (ch !== null && ch < -15) return {k:'down', lbl:ended ? 'Past end date · tapering' : 'Tapering', txt:'3-month average ' + ch.toFixed(0) + '%'};
+  return {k:'flat', lbl:'Steady', txt:''};
+}
+document.addEventListener('mousemove', e => {
+  const b = e.target.closest && e.target.closest('[data-trdbox]'); const hide = () => document.querySelectorAll('.trdtip').forEach(t => t.style.display = 'none');
+  if (!b) { hide(); document.querySelectorAll('#trdX,#trdX2').forEach(l => l.style.display = 'none'); return; }
+  const svg = b.closest('svg'), id = svg.dataset.trdsvg, [L, bw, n] = b.dataset.trdbox.split(',').map(Number), r = svg.getBoundingClientRect(), sc = svg.viewBox.baseVal.width / r.width, px = (e.clientX - r.left) * sc, i = Math.max(0, Math.min(n - 1, Math.floor((px - L) / bw)));
+  const tip = svg.parentElement.querySelector('.trdtip'), tips = trdTips[id]; if (!tip || !tips) return;
+  tip.innerHTML = tips[i]; tip.style.display = 'block'; const bx = svg.parentElement.getBoundingClientRect(), tx = e.clientX - bx.left + 14; tip.style.left = Math.min(tx, bx.width - 260) + 'px'; tip.style.top = Math.max(8, e.clientY - bx.top - 20) + 'px';
+  const ln = svg.querySelector('line[id^="trdX"]'); if (ln) { const cx = L + i * bw + bw / 2; ln.setAttribute('x1', cx); ln.setAttribute('x2', cx); ln.style.display = ''; }
+});
+document.addEventListener('click', e => {
+  if (!(co === 'NEX' && nexTab === 'TRD')) return;
+  const m = e.target.closest('[data-trdm]'); if (m) { trdMetric = m.dataset.trdm; render(); return; }
+  const v = e.target.closest('[data-trdv]'); if (v) { trdView = v.dataset.trdv; render(); return; }
+  if (e.target.closest('[data-trdall]')) { trdSel = null; render(); return; }
+  if (e.target.closest('[data-trdnone]')) { trdSel = new Set(); render(); return; }
+  const c = e.target.closest('[data-trdcc]'); if (c) { const all = TRDM.ccs.map(x => x.name); if (!trdSel) trdSel = new Set(all); const nm = c.dataset.trdcc; if (trdSel.has(nm)) trdSel.delete(nm); else trdSel.add(nm); if (trdSel.size === all.length) trdSel = null; render(); return; }
+  if (e.target.closest('#trdRetry')) { trdErr = ''; nxLoadCost(); render(); }
+});
+
 function renderNexus() {
   $('savebar').classList.remove('show');
   $('hsub').textContent = 'Nexus Buildcorp · Contracting company · Projects, work done and billing';
   if (!NEX) { $('app').innerHTML = nexErr ? `<div class="msg err">Could not load Nexus data: ${esc(nexErr)}<br><button class="btn" id="nxRetry" style="margin-top:10px">Try again</button></div>` : '<div class="msg">Loading Nexus Buildcorp…</div>'; if (!nexErr) loadNex(); return; }
-  const adm = isAdm(), tabs = [['OV', 'Overview', 'Contract vs billed · work vs billing'], ['BILL', 'Billing', 'RA bills raised'], ['TB', 'Trial balance', 'Budget · cost · margin'], ['PRJ', 'Projects', 'Contracts'], ['TGT', 'Billing targets', 'Month by month']];
+  const adm = isAdm(), tabs = [['OV', 'Overview', 'Contract vs billed · work vs billing'], ['BILL', 'Billing', 'RA bills raised'], ['TB', 'Trial balance', 'Budget · cost · margin'], ['PRJ', 'Projects', 'Contracts'], ['TGT', 'Billing targets', 'Month by month'], ['TRD', 'Trends', 'Cost centres · month-wise expenses']];
   let h = '<div class="tabs">' + tabs.map(t => `<button class="tab${nexTab === t[0] ? ' ac' : ''}" data-nt="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join('') + '</div>';
-  h += nexTab === 'TB' ? nxTB(adm) : nexTab === 'BILL' ? nxBilling(adm) : nexTab === 'PRJ' ? nxProjects(adm) : nexTab === 'TGT' ? nxTargets(adm) : nxOverview();
+  h += nexTab === 'TB' ? nxTB(adm) : nexTab === 'BILL' ? nxBilling(adm) : nexTab === 'PRJ' ? nxProjects(adm) : nexTab === 'TGT' ? nxTargets(adm) : nexTab === 'TRD' ? nxTrends() : nxOverview();
   $('app').innerHTML = h;
 }
 function nxOverview() {
